@@ -1,0 +1,2618 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>HC 조정 시뮬레이터 - PBK Maxwell Production</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+            min-height: 100vh;
+            color: #fff;
+            padding: 20px;
+        }
+        .container { max-width: 1400px; margin: 0 auto; }
+        h1 {
+            text-align: center;
+            margin-bottom: 10px;
+            font-size: 1.8em;
+            background: linear-gradient(90deg, #4ECDC4, #44A08D);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        .subtitle { text-align: center; color: #888; margin-bottom: 25px; font-size: 0.9em; }
+        .main-grid { display: grid; grid-template-columns: 350px 1fr; gap: 20px; }
+        .panel {
+            background: rgba(255,255,255,0.05);
+            border-radius: 15px;
+            padding: 20px;
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255,255,255,0.1);
+        }
+        .panel h2 {
+            font-size: 1em;
+            margin-bottom: 15px;
+            color: #4ECDC4;
+            border-bottom: 1px solid rgba(255,255,255,0.1);
+            padding-bottom: 10px;
+        }
+        .month-selector { display: flex; gap: 5px; flex-wrap: wrap; margin-bottom: 15px; }
+        .month-btn {
+            padding: 8px 12px;
+            border: 1px solid rgba(255,255,255,0.2);
+            background: rgba(255,255,255,0.05);
+            color: #fff;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 0.8em;
+            transition: all 0.2s;
+        }
+        .month-btn:hover { background: rgba(78,205,196,0.3); }
+        .month-btn.active { background: #4ECDC4; color: #1a1a2e; font-weight: bold; }
+        .month-btn.year-btn { background: rgba(243,156,18,0.3); border-color: #f39c12; }
+        .month-btn.year-btn:hover { background: rgba(243,156,18,0.5); }
+        .month-btn.year-btn.active { background: #f39c12; color: #1a1a2e; }
+        .control-row {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 12px;
+            padding: 10px 12px;
+            background: rgba(0,0,0,0.2);
+            border-radius: 10px;
+        }
+        .control-label { font-size: 0.8em; min-width: 70px; color: #aaa; }
+        .control-slider {
+            flex: 1;
+            -webkit-appearance: none;
+            height: 6px;
+            border-radius: 3px;
+            background: linear-gradient(90deg, #e74c3c, #f39c12, #27ae60);
+        }
+        .control-slider::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            background: #fff;
+            cursor: pointer;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.3);
+        }
+        .control-slider.orange { background: rgba(255,255,255,0.2); }
+        .control-slider.orange::-webkit-slider-thumb { background: #f39c12; }
+        .control-slider.blue { background: rgba(255,255,255,0.2); }
+        .control-slider.blue::-webkit-slider-thumb { background: #3498db; }
+        .control-value { font-size: 1.1em; font-weight: bold; color: #4ECDC4; min-width: 55px; text-align: right; }
+        .control-value.orange { color: #f39c12; }
+        .control-value.blue { color: #3498db; }
+        .control-unit { font-size: 0.75em; color: #888; min-width: 20px; }
+        .annual-control {
+            background: rgba(52,152,219,0.2);
+            border: 1px solid rgba(52,152,219,0.5);
+            padding: 12px;
+            margin-bottom: 15px;
+        }
+        .annual-control .control-label { color: #3498db; font-weight: bold; }
+        .annual-note { font-size: 0.7em; color: #888; margin-top: 5px; padding-left: 82px; }
+        .product-inputs { display: grid; gap: 5px; }
+        .product-row {
+            display: grid;
+            grid-template-columns: 75px 45px 1fr;
+            align-items: center;
+            gap: 6px;
+            padding: 6px 10px;
+            background: rgba(0,0,0,0.2);
+            border-radius: 6px;
+        }
+        .product-name { font-size: 0.8em; font-weight: 600; }
+        .product-st { font-size: 0.75em; color: #888; text-align: center; }
+        .product-input {
+            width: 60px;
+            padding: 6px 8px;
+            border: 1px solid rgba(255,255,255,0.2);
+            border-radius: 6px;
+            background: rgba(0,0,0,0.3);
+            color: #4ECDC4;
+            font-size: 0.9em;
+            font-weight: bold;
+            text-align: center;
+            outline: none;
+        }
+        .product-input:focus {
+            border-color: #4ECDC4;
+            box-shadow: 0 0 5px rgba(78,205,196,0.3);
+        }
+        .product-input::-webkit-inner-spin-button,
+        .product-input::-webkit-outer-spin-button {
+            opacity: 1;
+        }
+        .result-cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 15px; }
+        .result-card { padding: 12px; border-radius: 10px; text-align: center; }
+        .result-card.available { background: linear-gradient(135deg, #4ECDC4, #44A08D); }
+        .result-card.required { background: linear-gradient(135deg, #e74c3c, #c0392b); }
+        .result-card.variance { background: linear-gradient(135deg, #3498db, #2980b9); }
+        .result-card.utilization { background: linear-gradient(135deg, #9b59b6, #8e44ad); }
+        .result-card .label { font-size: 0.7em; opacity: 0.9; margin-bottom: 3px; }
+        .result-card .value { font-size: 1.4em; font-weight: bold; }
+        .result-card .unit { font-size: 0.65em; opacity: 0.8; }
+        .result-card .breakdown { font-size: 0.6em; opacity: 0.8; margin-top: 3px; }
+        .status-bar {
+            height: 35px;
+            border-radius: 18px;
+            background: rgba(0,0,0,0.3);
+            position: relative;
+            overflow: hidden;
+            margin-bottom: 15px;
+        }
+        .status-fill {
+            height: 100%;
+            border-radius: 18px;
+            transition: all 0.3s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            font-size: 0.85em;
+        }
+        .status-fill.ok { background: linear-gradient(90deg, #27ae60, #2ecc71); }
+        .status-fill.warning { background: linear-gradient(90deg, #f39c12, #e67e22); }
+        .status-fill.danger { background: linear-gradient(90deg, #e74c3c, #c0392b); }
+        .chart-container { height: 250px; margin-bottom: 15px; }
+        .info-box {
+            padding: 12px;
+            border-radius: 10px;
+            background: rgba(0,0,0,0.2);
+            margin-bottom: 12px;
+            font-size: 0.85em;
+        }
+        .info-box h3 { font-size: 0.85em; margin-bottom: 8px; }
+        .info-box.inventory { border-left: 4px solid #f39c12; }
+        .info-box.inventory h3 { color: #f39c12; }
+        .info-box.recommend { border-left: 4px solid #4ECDC4; }
+        .info-box.recommend h3 { color: #4ECDC4; }
+        .info-box.action { border-left: 4px solid #9b59b6; background: rgba(155,89,182,0.1); }
+        .info-box.action h3 { color: #9b59b6; }
+        .info-box p { line-height: 1.5; color: #ccc; }
+        .info-box .highlight { color: #fff; font-weight: bold; }
+        .info-box .qc-support { color: #2ecc71; font-weight: bold; }
+        .info-box .short-work { color: #f39c12; font-weight: bold; }
+        .inventory-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+        .inventory-item {
+            padding: 8px;
+            background: rgba(255,255,255,0.05);
+            border-radius: 6px;
+            text-align: center;
+        }
+        .inventory-item .label { font-size: 0.7em; color: #888; }
+        .inventory-item .value { font-size: 1em; font-weight: bold; }
+        .inventory-item .value.increase { color: #e74c3c; }
+        .inventory-item .value.decrease { color: #27ae60; }
+        .quick-actions { display: flex; gap: 8px; margin-top: 12px; }
+        .action-btn {
+            flex: 1;
+            padding: 8px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 0.8em;
+            font-weight: bold;
+            transition: all 0.2s;
+        }
+        .action-btn.reset { background: rgba(255,255,255,0.1); color: #fff; }
+        .action-btn.optimize { background: #4ECDC4; color: #1a1a2e; }
+        .action-btn.export { background: #9b59b6; color: #fff; }
+        .action-btn.apply { background: #27ae60; color: #fff; }
+        .action-btn.cancel { background: rgba(231,76,60,0.3); color: #e74c3c; }
+        .action-btn:hover { transform: translateY(-2px); }
+        
+        .optimize-preview {
+            margin-top: 12px;
+            padding: 12px;
+            background: rgba(78,205,196,0.1);
+            border: 1px solid rgba(78,205,196,0.3);
+            border-radius: 10px;
+        }
+        .optimize-preview h4 {
+            font-size: 0.85em;
+            color: #4ECDC4;
+            margin-bottom: 10px;
+        }
+        .optimize-actions {
+            display: flex;
+            gap: 8px;
+            margin-top: 10px;
+        }
+        .optimize-actions .action-btn {
+            flex: 1;
+            padding: 8px;
+        }
+        .compare-table {
+            width: 100%;
+            font-size: 0.75em;
+            border-collapse: collapse;
+        }
+        .compare-table th, .compare-table td {
+            padding: 6px 8px;
+            text-align: center;
+            border-bottom: 1px solid rgba(255,255,255,0.1);
+        }
+        .compare-table th { color: #888; font-weight: normal; }
+        .compare-table .current { color: #f39c12; }
+        .compare-table .optimal { color: #4ECDC4; }
+        .compare-table .change { color: #2ecc71; }
+        .compare-table .change.negative { color: #e74c3c; }
+        .compare-summary {
+            margin-top: 10px;
+            padding: 8px;
+            background: rgba(0,0,0,0.2);
+            border-radius: 6px;
+            font-size: 0.8em;
+        }
+        .compare-summary .item {
+            display: flex;
+            justify-content: space-between;
+            padding: 4px 0;
+        }
+        .compare-summary .label { color: #aaa; }
+        .compare-summary .value { font-weight: bold; }
+        .compare-summary .positive { color: #2ecc71; }
+        .compare-summary .negative { color: #e74c3c; }
+        .summary-section {
+            margin-top: 12px;
+            padding: 12px;
+            background: rgba(0,0,0,0.2);
+            border-radius: 10px;
+        }
+        .summary-section h3 { font-size: 0.85em; color: #4ECDC4; margin-bottom: 10px; }
+        .summary-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+        .summary-item {
+            text-align: center;
+            padding: 8px;
+            background: rgba(255,255,255,0.05);
+            border-radius: 6px;
+        }
+        .summary-item .label { font-size: 0.65em; color: #888; }
+        .summary-item .value { font-size: 0.95em; font-weight: bold; }
+        .cost-info {
+            font-size: 0.7em;
+            color: #888;
+            margin-top: 10px;
+            padding: 8px;
+            background: rgba(0,0,0,0.2);
+            border-radius: 6px;
+        }
+        .hc-monthly-overview { margin-top: 10px; padding: 8px; background: rgba(0,0,0,0.2); border-radius: 8px; }
+        .hc-monthly-overview h4 { font-size: 0.7em; color: #888; margin-bottom: 5px; }
+        .hc-monthly-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 3px; }
+        .hc-month-item {
+            text-align: center;
+            padding: 3px;
+            background: rgba(255,255,255,0.05);
+            border-radius: 3px;
+            font-size: 0.65em;
+        }
+        .hc-month-item .month { color: #888; }
+        .hc-month-item .hc { color: #4ECDC4; font-weight: bold; }
+        .hours-breakdown {
+            margin-top: 8px;
+            padding: 8px;
+            background: rgba(0,0,0,0.2);
+            border-radius: 8px;
+            font-size: 0.75em;
+        }
+        .hours-breakdown h4 { font-size: 0.75em; color: #888; margin-bottom: 6px; }
+        .breakdown-row {
+            display: flex;
+            justify-content: space-between;
+            padding: 3px 0;
+            border-bottom: 1px solid rgba(255,255,255,0.05);
+        }
+        .breakdown-row:last-child { border-bottom: none; font-weight: bold; color: #4ECDC4; }
+        .breakdown-row .label { color: #aaa; }
+        .breakdown-row .value { color: #fff; }
+        .year-view { display: none; }
+        .year-view.active { display: block; }
+        .month-view { display: block; }
+        .month-view.hidden { display: none; }
+        .year-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.75em;
+            margin-top: 10px;
+        }
+        .year-table th, .year-table td {
+            padding: 6px 4px;
+            text-align: center;
+            border-bottom: 1px solid rgba(255,255,255,0.1);
+        }
+        .year-table th { color: #4ECDC4; font-weight: 600; }
+        .year-table tr:hover { background: rgba(255,255,255,0.05); }
+        .year-table .over { color: #e74c3c; }
+        .year-table .under { color: #27ae60; }
+        .forecast-box {
+            margin-top: 10px;
+            padding: 10px;
+            background: rgba(155,89,182,0.15);
+            border: 1px solid rgba(155,89,182,0.3);
+            border-radius: 8px;
+        }
+        .forecast-box h4 {
+            font-size: 0.8em;
+            color: #9b59b6;
+            margin-bottom: 8px;
+        }
+        .forecast-months {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 8px;
+        }
+        .forecast-month {
+            flex: 1;
+            text-align: center;
+            padding: 6px;
+            background: rgba(0,0,0,0.2);
+            border-radius: 6px;
+        }
+        .forecast-month .month { font-size: 0.7em; color: #888; }
+        .forecast-month .util { font-size: 0.9em; font-weight: bold; }
+        .forecast-month .util.low { color: #27ae60; }
+        .forecast-month .util.mid { color: #f39c12; }
+        .forecast-month .util.high { color: #e74c3c; }
+        .forecast-avg {
+            text-align: center;
+            padding: 6px;
+            background: rgba(155,89,182,0.2);
+            border-radius: 6px;
+            font-size: 0.85em;
+        }
+        .action-recommendation {
+            margin-top: 10px;
+            padding: 10px;
+            background: rgba(46,204,113,0.15);
+            border: 1px solid rgba(46,204,113,0.3);
+            border-radius: 8px;
+        }
+        .action-recommendation.warning {
+            background: rgba(243,156,18,0.15);
+            border-color: rgba(243,156,18,0.3);
+        }
+        .action-recommendation h4 {
+            font-size: 0.8em;
+            color: #2ecc71;
+            margin-bottom: 6px;
+        }
+        .action-recommendation.warning h4 { color: #f39c12; }
+        .action-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 5px 0;
+            font-size: 0.8em;
+        }
+        .action-item .icon { font-size: 1em; }
+        .action-item .desc { color: #ccc; }
+        .action-item .effect { color: #2ecc71; font-weight: bold; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>⚙️ HC 조정 시뮬레이터</h1>
+        <p class="subtitle">PBK Maxwell Production - 출하량 변동에 따른 인원 계획 시뮬레이션</p>
+        
+        <div class="main-grid">
+            <!-- Left Panel -->
+            <div class="panel">
+                <h2>📅 기간 선택</h2>
+                <div class="month-selector" id="monthSelector">
+                    <button class="month-btn year-btn" data-month="year">2026</button>
+                    <button class="month-btn active" data-month="0">Jan</button>
+                    <button class="month-btn" data-month="1">Feb</button>
+                    <button class="month-btn" data-month="2">Mar</button>
+                    <button class="month-btn" data-month="3">Apr</button>
+                    <button class="month-btn" data-month="4">May</button>
+                    <button class="month-btn" data-month="5">Jun</button>
+                    <button class="month-btn" data-month="6">Jul</button>
+                    <button class="month-btn" data-month="7">Aug</button>
+                    <button class="month-btn" data-month="8">Sep</button>
+                    <button class="month-btn" data-month="9">Oct</button>
+                    <button class="month-btn" data-month="10">Nov</button>
+                    <button class="month-btn" data-month="11">Dec</button>
+                </div>
+
+                <h2>📦 연간 출하량 설정</h2>
+                <div class="control-row annual-control">
+                    <span class="control-label">연간 총</span>
+                    <input type="range" class="control-slider blue" id="annualQtySlider" min="300" max="800" step="5" value="538">
+                    <span class="control-value blue" id="annualQtyValue">538</span>
+                    <span class="control-unit">대</span>
+                </div>
+                <div class="annual-note">※ 변경 시 1월 제외, 2~12월 수량이 비율로 자동 배분됩니다</div>
+
+                <!-- 월별 View -->
+                <div class="month-view" id="monthView">
+                    <h2>👥 HC / 간접시간</h2>
+                    <div class="control-row">
+                        <span class="control-label">HC (인원)</span>
+                        <input type="range" class="control-slider" id="hcSlider" min="1" max="10" step="0.5" value="5">
+                        <span class="control-value" id="hcValue">5.0</span>
+                        <span class="control-unit">명</span>
+                    </div>
+                    <div class="control-row">
+                        <span class="control-label">간접시간</span>
+                        <input type="range" class="control-slider orange" id="indirectSlider" min="0" max="200" step="10" value="30">
+                        <span class="control-value orange" id="indirectValue">30</span>
+                        <span class="control-unit">h</span>
+                    </div>
+
+                    <div class="hc-monthly-overview">
+                        <h4>월별 HC / 출하수량</h4>
+                        <div class="hc-monthly-grid" id="hcMonthlyGrid"></div>
+                    </div>
+
+                    <h2 style="margin-top:12px;">📦 월별 출하수량</h2>
+                    <div class="product-inputs" id="productInputs"></div>
+                    
+                    <div class="hours-breakdown" id="hoursBreakdown">
+                        <h4>Required Hours 구성</h4>
+                        <div class="breakdown-row">
+                            <span class="label">제품 생산</span>
+                            <span class="value" id="prodHours">523h</span>
+                        </div>
+                        <div class="breakdown-row">
+                            <span class="label">Spare Part</span>
+                            <span class="value">30h</span>
+                        </div>
+                        <div class="breakdown-row">
+                            <span class="label">간접시간 (Non-SAP)</span>
+                            <span class="value" id="indirectHoursDisplay">30h</span>
+                        </div>
+                        <div class="breakdown-row">
+                            <span class="label">Total Required</span>
+                            <span class="value" id="totalReqHours">583h</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 연간 View -->
+                <div class="year-view" id="yearView">
+                    <h2>📊 2026년 연간 시뮬레이션</h2>
+                    <p style="font-size:0.8em; color:#888; margin-bottom:10px;">월별 설정값 기준 연간 합계</p>
+                </div>
+
+                <div class="quick-actions">
+                    <button class="action-btn reset" onclick="resetToDefault()">초기화</button>
+                    <button class="action-btn optimize" onclick="previewOptimizeHC()">최적 HC 찾기</button>
+                    <button class="action-btn export" onclick="exportReport()">📊 Export</button>
+                </div>
+                
+                <!-- 최적 HC 비교 결과 -->
+                <div class="optimize-preview" id="optimizePreview" style="display:none;">
+                    <h4>📊 최적 HC 시뮬레이션 결과</h4>
+                    <div id="optimizeCompareContent"></div>
+                    <div class="optimize-actions">
+                        <button class="action-btn apply" onclick="applyOptimizeHC()">✓ 적용하기</button>
+                        <button class="action-btn cancel" onclick="cancelOptimize()">취소</button>
+                    </div>
+                </div>
+                
+                <div class="cost-info">
+                    💰 재고비용: <strong>₩843,071/h</strong> | 📦 Spare Part: <strong>30h/월</strong>
+                </div>
+            </div>
+
+            <!-- Right Panel -->
+            <div class="panel">
+                <h2>📊 시뮬레이션 결과 <span id="periodLabel" style="font-size:0.8em;color:#888;"></span></h2>
+                
+                <div class="result-cards">
+                    <div class="result-card available">
+                        <div class="label">Available Hours</div>
+                        <div class="value" id="availableHours">700</div>
+                        <div class="unit">시간</div>
+                    </div>
+                    <div class="result-card required">
+                        <div class="label">Required Hours</div>
+                        <div class="value" id="requiredHours">583</div>
+                        <div class="unit">시간</div>
+                        <div class="breakdown" id="reqBreakdown">(생산523 + SP30 + 간접30)</div>
+                    </div>
+                    <div class="result-card variance">
+                        <div class="label">Variance</div>
+                        <div class="value" id="varianceHours">+117</div>
+                        <div class="unit">시간</div>
+                    </div>
+                    <div class="result-card utilization">
+                        <div class="label">Utilization</div>
+                        <div class="value" id="utilizationRate">83%</div>
+                        <div class="unit"></div>
+                    </div>
+                </div>
+
+                <div class="status-bar">
+                    <div class="status-fill ok" id="statusBar" style="width: 83%;">적정 운영</div>
+                </div>
+
+                <!-- 향후 3개월 예측 (월별 뷰에서만) -->
+                <div class="month-view" id="forecastSection">
+                    <div class="forecast-box">
+                        <h4>📈 향후 3개월 예측 (의사결정 기준)</h4>
+                        <div class="forecast-months" id="forecastMonths"></div>
+                        <div class="forecast-avg" id="forecastAvg">3개월 평균 Utilization: 85%</div>
+                    </div>
+                    
+                    <div class="action-recommendation" id="actionRecommendation">
+                        <h4>🎯 운영 조정 제안</h4>
+                        <div id="actionContent"></div>
+                    </div>
+                </div>
+
+                <div class="info-box inventory" id="inventoryImpact">
+                    <h3>💰 재고금액 영향 분석</h3>
+                    <div id="inventoryContent"></div>
+                </div>
+
+                <div class="chart-container">
+                    <canvas id="capacityChart"></canvas>
+                </div>
+                
+                <!-- 연간 재고 트렌드 차트 (연간 뷰에서만 표시) -->
+                <div id="inventoryTrendSection" style="display:none; margin-top:15px;">
+                    <div class="info-box" style="background: linear-gradient(135deg, rgba(52,73,94,0.4), rgba(44,62,80,0.4));">
+                        <h3>📈 월별 재고금액 트렌드</h3>
+                        <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:15px;">
+                            <div style="background:rgba(0,0,0,0.2); padding:10px; border-radius:8px; text-align:center;">
+                                <div style="font-size:0.75em; color:#888;">Year-End Inventory Cost_E</div>
+                                <div style="font-size:1.3em; color:#e74c3c; font-weight:bold;" id="totalInvValue">₩0</div>
+                            </div>
+                            <div style="background:rgba(0,0,0,0.2); padding:10px; border-radius:8px; text-align:center;">
+                                <div style="font-size:0.75em; color:#888;">Peak Inventory Cost_E</div>
+                                <div style="font-size:1.3em; color:#f39c12; font-weight:bold;" id="peakInvValue">₩0</div>
+                            </div>
+                        </div>
+                        <div class="chart-container" style="height: 220px;">
+                            <canvas id="inventoryTrendChart"></canvas>
+                        </div>
+                        <div style="font-size:0.65em; color:#666; margin-top:8px;">
+                            * Base: ₩3.8억 (2026년 1월 말 실적) + 2월~ 누적 잉여시간 × ₩843,071/h
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 연간 View 테이블 -->
+                <div class="year-view" id="yearTableView">
+                    <!-- 연간 운영 제안 -->
+                    <div class="info-box action" id="yearlyActionBox">
+                        <h3>🎯 2026년 연간 운영 제안</h3>
+                        <div id="yearlyActionContent"></div>
+                    </div>
+                    
+                    <table class="year-table">
+                        <thead>
+                            <tr>
+                                <th>월</th>
+                                <th>HC</th>
+                                <th>출하</th>
+                                <th>Available</th>
+                                <th>Required</th>
+                                <th>Variance</th>
+                                <th>Util%</th>
+                                <th>제안</th>
+                            </tr>
+                        </thead>
+                        <tbody id="yearTableBody"></tbody>
+                    </table>
+                </div>
+
+                <div class="summary-section">
+                    <h3>📈 연간 누적 현황</h3>
+                    <div class="summary-grid">
+                        <div class="summary-item">
+                            <div class="label">총 출하량</div>
+                            <div class="value" id="totalUnits">538대</div>
+                        </div>
+                        <div class="summary-item">
+                            <div class="label">총 필요시간</div>
+                            <div class="value" id="totalRequired">6,983h</div>
+                        </div>
+                        <div class="summary-item">
+                            <div class="label">평균 Utilization</div>
+                            <div class="value" id="avgUtilization">89%</div>
+                        </div>
+                        <div class="summary-item">
+                            <div class="label">연간 재고영향</div>
+                            <div class="value" id="yearlyInventoryCost">+₩698M</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const INVENTORY_COST_PER_HOUR = 843071;
+        const SPARE_PART_HOURS = 30;
+        const QC_SUPPORT_HC = 0.5;  // QC Support로 전환 시 감소 HC
+        const SHORT_WORK_HC = 0.5;  // 단축근무 시 감소 HC (10%)
+
+        const products = [
+            { name: 'AS4500', st: 8.4, color: '#4ECDC4' },
+            { name: 'AS4600', st: 8.4, color: '#45B7D1' },
+            { name: 'AS6000', st: 8.4, color: '#96CEB4' },
+            { name: 'AS8000', st: 15.5, color: '#FFEAA7' },
+            { name: 'AS8500', st: 15.5, color: '#DDA0DD' },
+            { name: 'A2715', st: 15.2, color: '#F8B500' }
+        ];
+        
+        // AS4500(index 0)과 AS8500(index 4) 기준 가중평균 ST 계산
+        function calcWeightedAvgST() {
+            let as4500Total = 0;
+            let as8500Total = 0;
+            
+            for (let m = 0; m < 12; m++) {
+                as4500Total += allMonthsData[m].qty[0]; // AS4500
+                as8500Total += allMonthsData[m].qty[4]; // AS8500
+            }
+            
+            const total = as4500Total + as8500Total;
+            if (total === 0) return 11.3; // 기본값
+            
+            const weightedST = (as4500Total * 8.4 + as8500Total * 15.5) / total;
+            return weightedST;
+        }
+
+        const monthData = {
+            workingDays: [21, 17, 21, 22, 18, 21, 23, 20, 20, 20, 21, 22],
+            personalLeave: [1, 2.5, 2.8, 1, 1, 1, 1, 4, 1, 1.5, 2, 4],
+            defaultQty: [
+                [18, 0, 14, 10, 17, 0],  // Jan - 59 (AS4500=18, AS6000=14, AS8000=10, AS8500=17)
+                [8, 2, 6, 2, 6, 0],      // Feb - 24 (AS4500=8, AS4600=2, AS6000=6, AS8000=2, AS8500=6)
+                [12, 0, 6, 4, 8, 2],     // Mar - 32
+                [8, 2, 14, 4, 10, 0],    // Apr - 38
+                [12, 0, 10, 4, 12, 1],   // May - 39
+                [10, 0, 12, 6, 8, 2],    // Jun - 38
+                [12, 2, 8, 8, 8, 0],     // Jul - 38
+                [12, 0, 8, 8, 8, 1],     // Aug - 37
+                [14, 0, 12, 8, 10, 2],   // Sep - 46
+                [14, 4, 16, 10, 10, 0],  // Oct - 54
+                [20, 0, 14, 10, 12, 2],  // Nov - 58
+                [20, 4, 14, 10, 12, 2]   // Dec - 62
+            ],
+            defaultHC: [5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5],
+            defaultIndirect: [30, 30, 160, 30, 30, 100, 30, 30, 30, 30, 30, 30]
+        };
+
+        const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+        let currentMonth = 0;
+        let isYearView = false;
+        let currentHC = 5;
+        let currentIndirect = 30;
+        let currentQty = [...monthData.defaultQty[0]];
+        let allMonthsData = monthData.defaultQty.map((qty, i) => ({
+            hc: monthData.defaultHC[i],
+            indirect: monthData.defaultIndirect[i],
+            qty: [...qty]
+        }));
+        
+        let febToDecBaseRatios = [];
+        let chart;
+        let inventoryTrendChart;
+        const JANUARY_END_INVENTORY = 381295283; // 2026년 1월 말 기준 재고금액
+
+        function init() {
+            calculateBaseRatios();
+            renderProductInputs();
+            setupEventListeners();
+            initChart();
+            initInventoryTrendChart();
+            updateHCMonthlyGrid();
+            updateAnnualQtyDisplay();
+            calculate();
+        }
+        
+        function calculateBaseRatios() {
+            let febToDecTotals = products.map(() => 0);
+            for (let m = 1; m < 12; m++) {
+                for (let p = 0; p < products.length; p++) {
+                    febToDecTotals[p] += monthData.defaultQty[m][p];
+                }
+            }
+            const grandTotal = febToDecTotals.reduce((a, b) => a + b, 0);
+            
+            febToDecBaseRatios = [];
+            for (let m = 1; m < 12; m++) {
+                const monthRatios = [];
+                for (let p = 0; p < products.length; p++) {
+                    monthRatios.push(monthData.defaultQty[m][p] / grandTotal);
+                }
+                febToDecBaseRatios.push(monthRatios);
+            }
+        }
+        
+        function distributeAnnualQty(totalAnnual) {
+            const janTotal = allMonthsData[0].qty.reduce((a, b) => a + b, 0);
+            const febToDecTotal = totalAnnual - janTotal;
+            
+            if (febToDecTotal < 0) return false;
+            
+            for (let m = 1; m < 12; m++) {
+                const newQty = [];
+                for (let p = 0; p < products.length; p++) {
+                    const qty = Math.round(febToDecBaseRatios[m - 1][p] * febToDecTotal);
+                    newQty.push(qty);
+                }
+                allMonthsData[m].qty = newQty;
+            }
+            
+            if (currentMonth >= 1) {
+                currentQty = [...allMonthsData[currentMonth].qty];
+                products.forEach((p, i) => {
+                    const input = document.getElementById(`qty_${i}`);
+                    if (input) {
+                        input.value = currentQty[i];
+                    }
+                });
+            }
+            
+            return true;
+        }
+        
+        function getTotalAnnualQty() {
+            let total = 0;
+            for (let m = 0; m < 12; m++) {
+                total += allMonthsData[m].qty.reduce((a, b) => a + b, 0);
+            }
+            return total;
+        }
+        
+        function updateAnnualQtyDisplay() {
+            const total = getTotalAnnualQty();
+            document.getElementById('annualQtySlider').value = total;
+            document.getElementById('annualQtyValue').textContent = total;
+        }
+
+        function renderProductInputs() {
+            const container = document.getElementById('productInputs');
+            container.innerHTML = products.map((p, i) => `
+                <div class="product-row">
+                    <span class="product-name" style="color:${p.color}">${p.name}</span>
+                    <span class="product-st">${p.st}h</span>
+                    <input type="number" class="product-input" id="qty_${i}" 
+                           min="0" max="99" value="${currentQty[i]}"
+                           onchange="updateQty(${i}, this.value)"
+                           oninput="updateQty(${i}, this.value)">
+                </div>
+            `).join('');
+        }
+
+        function updateHCMonthlyGrid() {
+            const grid = document.getElementById('hcMonthlyGrid');
+            grid.innerHTML = monthNames.map((m, i) => {
+                const monthQty = allMonthsData[i].qty.reduce((a, b) => a + b, 0);
+                return `
+                <div class="hc-month-item" style="${i === currentMonth && !isYearView ? 'background:#4ECDC4;' : ''}">
+                    <div class="month" style="${i === currentMonth && !isYearView ? 'color:#1a1a2e;' : ''}">${m}</div>
+                    <div class="hc" style="${i === currentMonth && !isYearView ? 'color:#1a1a2e;' : ''}">${allMonthsData[i].hc}명/${monthQty}대</div>
+                </div>
+            `}).join('');
+        }
+
+        function setupEventListeners() {
+            document.querySelectorAll('.month-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    document.querySelectorAll('.month-btn').forEach(b => b.classList.remove('active'));
+                    btn.classList.add('active');
+                    
+                    if (!isYearView) {
+                        allMonthsData[currentMonth] = { 
+                            hc: currentHC, 
+                            indirect: currentIndirect,
+                            qty: [...currentQty] 
+                        };
+                    }
+                    
+                    const monthVal = btn.dataset.month;
+                    
+                    if (monthVal === 'year') {
+                        isYearView = true;
+                        document.getElementById('monthView').classList.add('hidden');
+                        document.getElementById('forecastSection').classList.add('hidden');
+                        document.querySelectorAll('.year-view').forEach(el => el.classList.add('active'));
+                        document.getElementById('periodLabel').textContent = '(2026년 연간)';
+                        document.getElementById('reqBreakdown').style.display = 'none';
+                        document.getElementById('inventoryTrendSection').style.display = 'block';
+                        updateInventoryTrendChart();
+                    } else {
+                        isYearView = false;
+                        currentMonth = parseInt(monthVal);
+                        currentHC = allMonthsData[currentMonth].hc;
+                        currentIndirect = allMonthsData[currentMonth].indirect;
+                        currentQty = [...allMonthsData[currentMonth].qty];
+                        
+                        document.getElementById('monthView').classList.remove('hidden');
+                        document.getElementById('forecastSection').classList.remove('hidden');
+                        document.querySelectorAll('.year-view').forEach(el => el.classList.remove('active'));
+                        document.getElementById('periodLabel').textContent = `(${monthNames[currentMonth]})`;
+                        document.getElementById('reqBreakdown').style.display = 'block';
+                        document.getElementById('inventoryTrendSection').style.display = 'none';
+                        
+                        document.getElementById('hcSlider').value = currentHC;
+                        document.getElementById('hcValue').textContent = currentHC.toFixed(1);
+                        document.getElementById('indirectSlider').value = currentIndirect;
+                        document.getElementById('indirectValue').textContent = currentIndirect;
+                        
+                        products.forEach((p, i) => {
+                            document.getElementById(`qty_${i}`).value = currentQty[i];
+                        });
+                    }
+                    
+                    updateHCMonthlyGrid();
+                    calculate();
+                });
+            });
+
+            document.getElementById('hcSlider').addEventListener('input', (e) => {
+                currentHC = parseFloat(e.target.value);
+                document.getElementById('hcValue').textContent = currentHC.toFixed(1);
+                allMonthsData[currentMonth].hc = currentHC;
+                updateHCMonthlyGrid();
+                calculate();
+            });
+
+            document.getElementById('indirectSlider').addEventListener('input', (e) => {
+                currentIndirect = parseInt(e.target.value);
+                document.getElementById('indirectValue').textContent = currentIndirect;
+                allMonthsData[currentMonth].indirect = currentIndirect;
+                updateHCMonthlyGrid();
+                calculate();
+            });
+            
+            document.getElementById('annualQtySlider').addEventListener('input', (e) => {
+                const newTotal = parseInt(e.target.value);
+                document.getElementById('annualQtyValue').textContent = newTotal;
+                
+                if (distributeAnnualQty(newTotal)) {
+                    updateHCMonthlyGrid();
+                    calculate();
+                }
+            });
+        }
+
+        function updateQty(index, value) {
+            const qty = Math.max(0, Math.min(99, parseInt(value) || 0));
+            currentQty[index] = qty;
+            document.getElementById(`qty_${index}`).value = qty;
+            allMonthsData[currentMonth].qty[index] = qty;
+            updateAnnualQtyDisplay();
+            updateHCMonthlyGrid();
+            calculate();
+        }
+
+        function formatCurrency(amount) {
+            if (Math.abs(amount) >= 100000000) return (amount / 100000000).toFixed(1) + '억';
+            if (Math.abs(amount) >= 10000) return Math.round(amount / 10000) + '만';
+            return amount.toLocaleString();
+        }
+
+        function calcMonthData(m) {
+            const workDays = monthData.workingDays[m];
+            const leave = monthData.personalLeave[m];
+            const hc = allMonthsData[m].hc;
+            const indirect = allMonthsData[m].indirect;
+            const qty = allMonthsData[m].qty;
+            
+            const available = (workDays - leave) * hc * 7;
+            const prodHours = qty.reduce((sum, q, i) => sum + q * products[i].st, 0);
+            const required = prodHours + SPARE_PART_HOURS + indirect;
+            const variance = available - required;
+            const utilization = available > 0 ? (required / available * 100) : 0;
+            const units = qty.reduce((sum, q) => sum + q, 0);
+            
+            return { available, required, variance, utilization, prodHours, indirect, units, hc, workDays, leave };
+        }
+
+        // 향후 3개월 예측 계산
+        function calcNext3MonthsForecast() {
+            const forecasts = [];
+            let totalUtil = 0;
+            
+            for (let i = 0; i < 3; i++) {
+                const m = (currentMonth + i) % 12;
+                const data = calcMonthData(m);
+                forecasts.push({
+                    month: monthNames[m],
+                    utilization: data.utilization,
+                    variance: data.variance,
+                    available: data.available,
+                    required: data.required
+                });
+                totalUtil += data.utilization;
+            }
+            
+            return {
+                months: forecasts,
+                avgUtilization: totalUtil / 3
+            };
+        }
+
+        // 운영 조정 제안 생성
+        function generateActionRecommendation(forecast) {
+            const avgUtil = forecast.avgUtilization;
+            const container = document.getElementById('actionContent');
+            const box = document.getElementById('actionRecommendation');
+            
+            let html = '';
+            
+            if (avgUtil > 100) {
+                // Capacity 초과 - 증원 필요
+                box.classList.add('warning');
+                box.classList.remove('action-recommendation');
+                html = `
+                    <div class="action-item">
+                        <span class="icon">🚨</span>
+                        <span class="desc">향후 3개월 평균 Utilization <strong style="color:#e74c3c">${avgUtil.toFixed(0)}%</strong> - Capacity 초과 예상</span>
+                    </div>
+                    <div class="action-item">
+                        <span class="icon">👥</span>
+                        <span class="desc">잔업 또는 외주 검토 필요</span>
+                    </div>
+                `;
+            } else if (avgUtil >= 85) {
+                // 적정 운영
+                box.classList.remove('warning');
+                html = `
+                    <div class="action-item">
+                        <span class="icon">✅</span>
+                        <span class="desc">향후 3개월 평균 Utilization <strong style="color:#2ecc71">${avgUtil.toFixed(0)}%</strong> - 적정 운영</span>
+                    </div>
+                    <div class="action-item">
+                        <span class="icon">👍</span>
+                        <span class="desc">현재 HC ${currentHC}명 유지 권장</span>
+                    </div>
+                `;
+            } else if (avgUtil >= 70) {
+                // QC Support 검토
+                box.classList.remove('warning');
+                const newHC = currentHC - QC_SUPPORT_HC;
+                const newUtil = avgUtil * (currentHC / newHC);
+                
+                html = `
+                    <div class="action-item">
+                        <span class="icon">📊</span>
+                        <span class="desc">향후 3개월 평균 Utilization <strong style="color:#f39c12">${avgUtil.toFixed(0)}%</strong> - 여유 있음</span>
+                    </div>
+                    <div class="action-item">
+                        <span class="icon">✅</span>
+                        <span class="desc"><span class="qc-support">QC Support 전환</span> 권장 (1명 × 50% = 0.5명)</span>
+                        <span class="effect">→ 실질 HC ${newHC}명, Util ${newUtil.toFixed(0)}%</span>
+                    </div>
+                `;
+            } else if (avgUtil >= 55) {
+                // QC Support + 단축근무 검토
+                box.classList.add('warning');
+                const newHC_qc = currentHC - QC_SUPPORT_HC;
+                const newUtil_qc = avgUtil * (currentHC / newHC_qc);
+                const newHC_both = currentHC - QC_SUPPORT_HC - SHORT_WORK_HC;
+                const newUtil_both = avgUtil * (currentHC / newHC_both);
+                
+                html = `
+                    <div class="action-item">
+                        <span class="icon">⚠️</span>
+                        <span class="desc">향후 3개월 평균 Utilization <strong style="color:#f39c12">${avgUtil.toFixed(0)}%</strong> - 인원 과다</span>
+                    </div>
+                    <div class="action-item">
+                        <span class="icon">1️⃣</span>
+                        <span class="desc"><span class="qc-support">QC Support 전환</span> 우선 적용</span>
+                        <span class="effect">→ 실질 HC ${newHC_qc}명, Util ${newUtil_qc.toFixed(0)}%</span>
+                    </div>
+                    <div class="action-item">
+                        <span class="icon">2️⃣</span>
+                        <span class="desc">추가로 <span class="short-work">단축근무 10%</span> 검토</span>
+                        <span class="effect">→ 실질 HC ${newHC_both}명, Util ${newUtil_both.toFixed(0)}%</span>
+                    </div>
+                `;
+            } else {
+                // 심각한 저활용
+                box.classList.add('warning');
+                const newHC_both = currentHC - QC_SUPPORT_HC - SHORT_WORK_HC;
+                const newUtil_both = avgUtil * (currentHC / newHC_both);
+                
+                html = `
+                    <div class="action-item">
+                        <span class="icon">🔴</span>
+                        <span class="desc">향후 3개월 평균 Utilization <strong style="color:#e74c3c">${avgUtil.toFixed(0)}%</strong> - 심각한 저활용</span>
+                    </div>
+                    <div class="action-item">
+                        <span class="icon">1️⃣</span>
+                        <span class="desc"><span class="qc-support">QC Support 전환</span> 즉시 적용</span>
+                        <span class="effect">→ 0.5명 감소</span>
+                    </div>
+                    <div class="action-item">
+                        <span class="icon">2️⃣</span>
+                        <span class="desc"><span class="short-work">단축근무 10%</span> 병행 적용</span>
+                        <span class="effect">→ 실질 HC ${newHC_both}명, Util ${newUtil_both.toFixed(0)}%</span>
+                    </div>
+                `;
+            }
+            
+            container.innerHTML = html;
+        }
+
+        function calculate() {
+            if (isYearView) {
+                calculateYear();
+                updateInventoryTrendChart();
+            } else {
+                calculateMonth();
+            }
+            updateChart();
+            updateYearlySummary();
+        }
+
+        function calculateMonth() {
+            const data = calcMonthData(currentMonth);
+            
+            document.getElementById('availableHours').textContent = data.available.toFixed(0);
+            document.getElementById('requiredHours').textContent = data.required.toFixed(0);
+            document.getElementById('reqBreakdown').textContent = 
+                `(생산${data.prodHours.toFixed(0)} + SP${SPARE_PART_HOURS} + 간접${data.indirect})`;
+            document.getElementById('varianceHours').textContent = (data.variance >= 0 ? '+' : '') + data.variance.toFixed(0);
+            document.getElementById('utilizationRate').textContent = data.utilization.toFixed(0) + '%';
+
+            document.getElementById('prodHours').textContent = data.prodHours.toFixed(0) + 'h';
+            document.getElementById('indirectHoursDisplay').textContent = currentIndirect + 'h';
+            document.getElementById('totalReqHours').textContent = data.required.toFixed(0) + 'h';
+
+            updateStatusBar(data.utilization);
+            updateInventoryImpact(data.variance);
+            
+            // 향후 3개월 예측
+            const forecast = calcNext3MonthsForecast();
+            updateForecastDisplay(forecast);
+            generateActionRecommendation(forecast);
+        }
+
+        function updateForecastDisplay(forecast) {
+            const monthsContainer = document.getElementById('forecastMonths');
+            monthsContainer.innerHTML = forecast.months.map(f => {
+                let utilClass = 'low';
+                if (f.utilization > 100) utilClass = 'high';
+                else if (f.utilization > 85) utilClass = 'mid';
+                
+                return `
+                    <div class="forecast-month">
+                        <div class="month">${f.month}</div>
+                        <div class="util ${utilClass}">${f.utilization.toFixed(0)}%</div>
+                    </div>
+                `;
+            }).join('');
+            
+            let avgClass = 'low';
+            if (forecast.avgUtilization > 100) avgClass = 'high';
+            else if (forecast.avgUtilization > 85) avgClass = 'mid';
+            
+            document.getElementById('forecastAvg').innerHTML = 
+                `3개월 평균 Utilization: <strong class="util ${avgClass}">${forecast.avgUtilization.toFixed(0)}%</strong>`;
+        }
+
+        function calculateYear() {
+            let totalAvailable = 0, totalRequired = 0, totalUnits = 0;
+            let totalProdHours = 0, totalIndirect = 0;
+            let tableHtml = '';
+            
+            // 월별 데이터 수집
+            const monthlyData = [];
+            for (let m = 0; m < 12; m++) {
+                const data = calcMonthData(m);
+                monthlyData.push(data);
+                totalAvailable += data.available;
+                totalRequired += data.required;
+                totalUnits += data.units;
+                totalProdHours += data.prodHours;
+                totalIndirect += data.indirect;
+            }
+            
+            // 3개월 이동평균 기반 제안 계산
+            for (let m = 0; m < 12; m++) {
+                const data = monthlyData[m];
+                
+                // 향후 3개월 평균 계산 (해당 월 포함)
+                let sum3 = 0;
+                for (let i = 0; i < 3; i++) {
+                    const idx = (m + i) % 12;
+                    sum3 += monthlyData[idx].utilization;
+                }
+                const avg3Util = sum3 / 3;
+                
+                // 제안 결정
+                let suggestion = '';
+                let suggestionClass = '';
+                if (avg3Util > 100) {
+                    suggestion = '🚨 잔업';
+                    suggestionClass = 'over';
+                } else if (avg3Util >= 85) {
+                    suggestion = '✅ 유지';
+                    suggestionClass = '';
+                } else if (avg3Util >= 70) {
+                    suggestion = '🔄 QC';
+                    suggestionClass = 'under';
+                } else {
+                    suggestion = '⏰ QC+단축';
+                    suggestionClass = 'under';
+                }
+                
+                const varClass = data.variance < 0 ? 'over' : (data.variance > 100 ? 'under' : '');
+                tableHtml += `
+                    <tr>
+                        <td>${monthNames[m]}</td>
+                        <td>${data.hc}</td>
+                        <td>${data.units}</td>
+                        <td>${data.available.toFixed(0)}</td>
+                        <td>${data.required.toFixed(0)}</td>
+                        <td class="${varClass}">${data.variance >= 0 ? '+' : ''}${data.variance.toFixed(0)}</td>
+                        <td class="${data.utilization > 100 ? 'over' : ''}">${data.utilization.toFixed(0)}%</td>
+                        <td class="${suggestionClass}">${suggestion}</td>
+                    </tr>
+                `;
+            }
+            
+            document.getElementById('yearTableBody').innerHTML = tableHtml;
+            
+            const totalVariance = totalAvailable - totalRequired;
+            const avgUtilization = totalRequired / totalAvailable * 100;
+            const totalSparePart = SPARE_PART_HOURS * 12;
+            
+            document.getElementById('availableHours').textContent = totalAvailable.toFixed(0);
+            document.getElementById('requiredHours').textContent = totalRequired.toFixed(0);
+            document.getElementById('varianceHours').textContent = (totalVariance >= 0 ? '+' : '') + totalVariance.toFixed(0);
+            document.getElementById('utilizationRate').textContent = avgUtilization.toFixed(0) + '%';
+
+            updateStatusBar(avgUtilization);
+            updateInventoryImpact(totalVariance);
+            
+            // 연간 운영 제안 생성
+            generateYearlyRecommendation(monthlyData, avgUtilization, totalVariance);
+        }
+        
+        // 연간 운영 제안 생성
+        function generateYearlyRecommendation(monthlyData, avgUtilization, totalVariance) {
+            const container = document.getElementById('yearlyActionContent');
+            
+            // 월별 상태 분류 (3개월 이동평균 기준)
+            const overCapacityMonths = [];
+            const qcSupportMonths = [];
+            const shortWorkMonths = [];
+            const normalMonths = [];
+            
+            // 월별 잉여/부족 시간 계산
+            const monthlyVariance = monthlyData.map(d => d.variance);
+            const deficitMonths = []; // 부족한 월
+            const surplusMonths = []; // 여유 있는 월
+            
+            for (let m = 0; m < 12; m++) {
+                if (monthlyData[m].variance < 0) {
+                    deficitMonths.push({ month: monthNames[m], deficit: -monthlyData[m].variance });
+                } else if (monthlyData[m].variance > 50) {
+                    surplusMonths.push({ month: monthNames[m], surplus: monthlyData[m].variance });
+                }
+                
+                // 3개월 이동평균 계산
+                let sum3 = 0;
+                for (let i = 0; i < 3; i++) {
+                    const idx = (m + i) % 12;
+                    sum3 += monthlyData[idx].utilization;
+                }
+                const avg3Util = sum3 / 3;
+                
+                if (avg3Util > 100) {
+                    overCapacityMonths.push(monthNames[m]);
+                } else if (avg3Util >= 85) {
+                    normalMonths.push(monthNames[m]);
+                } else if (avg3Util >= 70) {
+                    qcSupportMonths.push(monthNames[m]);
+                } else {
+                    shortWorkMonths.push(monthNames[m]);
+                }
+            }
+            
+            // 제안 HTML 생성
+            let html = '';
+            
+            // 연간 요약
+            html += `<div class="action-item" style="margin-bottom:12px; padding-bottom:12px; border-bottom:1px solid rgba(255,255,255,0.1);">
+                <span class="icon">📊</span>
+                <span class="desc">연간 평균 Utilization: <strong style="color:${avgUtilization > 100 ? '#e74c3c' : avgUtilization >= 85 ? '#f39c12' : '#2ecc71'}">${avgUtilization.toFixed(0)}%</strong> | 
+                연간 잉여시간: <strong style="color:${totalVariance >= 0 ? '#2ecc71' : '#e74c3c'}">${totalVariance >= 0 ? '+' : ''}${totalVariance.toFixed(0)}h</strong></span>
+            </div>`;
+            
+            // 연간 Variance 기준으로 제안 분기
+            if (totalVariance >= 0) {
+                // ✅ 연간으로는 여유 있음
+                
+                // 부족 월이 있지만 연간으로 커버 가능
+                if (deficitMonths.length > 0) {
+                    const totalDeficit = deficitMonths.reduce((sum, d) => sum + d.deficit, 0);
+                    const deficitMonthNames = deficitMonths.map(d => `${d.month}(-${d.deficit.toFixed(0)}h)`).join(', ');
+                    const surplusMonthNames = surplusMonths.map(d => `${d.month}(+${d.surplus.toFixed(0)}h)`).join(', ');
+                    
+                    html += `<div class="action-item">
+                        <span class="icon">📦</span>
+                        <span class="desc"><strong style="color:#3498db">선행 생산으로 대응 가능</strong></span>
+                    </div>
+                    <div class="action-item" style="padding-left:28px;">
+                        <span class="desc">• 부족 예상 월: ${deficitMonthNames}</span>
+                    </div>
+                    <div class="action-item" style="padding-left:28px;">
+                        <span class="desc">• 여유 있는 월: ${surplusMonthNames}</span>
+                    </div>
+                    <div class="action-item" style="padding-left:28px;">
+                        <span class="desc">→ 여유 월에 <strong>${totalDeficit.toFixed(0)}h</strong> (약 ${Math.ceil(totalDeficit/calcWeightedAvgST())}대) 선행 생산하여 재고 확보</span>
+                    </div>`;
+                }
+                
+                // QC Support 권장 월
+                if (qcSupportMonths.length > 0) {
+                    html += `<div class="action-item">
+                        <span class="icon">🔄</span>
+                        <span class="desc"><span class="qc-support">QC Support 전환 검토:</span> ${qcSupportMonths.join(', ')}</span>
+                    </div>
+                    <div class="action-item" style="padding-left:28px;">
+                        <span class="desc">→ 여유 기간에 1명 × 50% QC 지원으로 품질 강화</span>
+                    </div>`;
+                }
+                
+                // 단축근무 검토 월
+                if (shortWorkMonths.length > 0) {
+                    html += `<div class="action-item">
+                        <span class="icon">⏰</span>
+                        <span class="desc"><span class="short-work">QC Support + 단축근무 검토:</span> ${shortWorkMonths.join(', ')}</span>
+                    </div>
+                    <div class="action-item" style="padding-left:28px;">
+                        <span class="desc">→ 저활용 기간, QC Support 우선 적용 후 단축근무 검토</span>
+                    </div>`;
+                }
+                
+                // 정상 운영 월
+                if (normalMonths.length > 0) {
+                    html += `<div class="action-item">
+                        <span class="icon">✅</span>
+                        <span class="desc"><strong style="color:#2ecc71">정상 운영:</strong> ${normalMonths.join(', ')}</span>
+                    </div>`;
+                }
+                
+            } else {
+                // 🚨 연간으로도 Capacity 부족
+                html += `<div class="action-item">
+                    <span class="icon">🚨</span>
+                    <span class="desc"><strong style="color:#e74c3c">연간 Capacity 부족!</strong> 총 ${(-totalVariance).toFixed(0)}h (약 ${Math.ceil(-totalVariance/calcWeightedAvgST())}대) 부족</span>
+                </div>
+                <div class="action-item" style="padding-left:28px;">
+                    <span class="desc">→ HC 증원, 잔업, 또는 외주 계획 필요</span>
+                </div>`;
+                
+                if (overCapacityMonths.length > 0) {
+                    html += `<div class="action-item">
+                        <span class="icon">📅</span>
+                        <span class="desc">특히 부족한 월: ${overCapacityMonths.join(', ')}</span>
+                    </div>`;
+                }
+            }
+            
+            // 종합 제안
+            html += `<div class="action-item" style="margin-top:12px; padding-top:12px; border-top:1px solid rgba(255,255,255,0.1);">
+                <span class="icon">💡</span>
+                <span class="desc"><strong>종합 제안:</strong> `;
+            
+            if (totalVariance < 0) {
+                // 연간 부족
+                html += `연간 <strong style="color:#e74c3c">${(-totalVariance).toFixed(0)}h 부족</strong>합니다. HC 증원 또는 잔업 계획을 수립하세요.`;
+            } else if (deficitMonths.length > 0 && totalVariance >= 0) {
+                // 일부 월 부족하지만 연간 여유
+                html += `일부 월에 Capacity 초과가 예상되지만, 연간으로는 <strong style="color:#2ecc71">+${totalVariance.toFixed(0)}h 여유</strong>가 있습니다. `;
+                html += `<strong style="color:#3498db">여유 월에 선행 생산</strong>하여 재고로 대응하세요.`;
+            } else if (shortWorkMonths.length >= 4) {
+                html += `연간 저활용 기간이 많습니다. <span class="qc-support">QC Support</span>를 기본 적용하고, 필요시 <span class="short-work">단축근무</span>를 병행하세요.`;
+            } else if (qcSupportMonths.length >= 3) {
+                html += `일부 월에 여유가 있습니다. 해당 기간에 <span class="qc-support">QC Support 전환</span>으로 품질 강화를 검토하세요.`;
+            } else {
+                html += `전반적으로 적정 운영 상태입니다. 현재 HC를 유지하세요.`;
+            }
+            
+            html += `</span></div>`;
+            
+            container.innerHTML = html;
+        }
+
+        function updateStatusBar(utilization) {
+            const statusBar = document.getElementById('statusBar');
+            statusBar.style.width = Math.min(utilization, 150) + '%';
+            
+            if (utilization <= 85) {
+                statusBar.className = 'status-fill ok';
+                statusBar.textContent = '여유 있음';
+            } else if (utilization <= 100) {
+                statusBar.className = 'status-fill warning';
+                statusBar.textContent = '적정 운영';
+            } else {
+                statusBar.className = 'status-fill danger';
+                statusBar.textContent = 'Capacity 초과!';
+            }
+        }
+
+        function updateInventoryImpact(variance) {
+            const container = document.getElementById('inventoryContent');
+            const inventoryCost = variance * INVENTORY_COST_PER_HOUR;
+            const weightedST = calcWeightedAvgST();
+            const additionalUnits = variance > 0 ? Math.floor(variance / weightedST) : 0;
+            
+            let html = '';
+            const periodText = isYearView ? '연간' : '월간';
+            
+            if (variance > 0) {
+                html = `
+                    <p>${periodText} 잉여 시간 <strong>${variance.toFixed(0)}h</strong> 발생 시:</p>
+                    <div class="inventory-grid">
+                        <div class="inventory-item">
+                            <div class="label">예상 재고금액 증가</div>
+                            <div class="value increase">+₩${formatCurrency(inventoryCost)}</div>
+                        </div>
+                        <div class="inventory-item">
+                            <div class="label">추가 생산 가능</div>
+                            <div class="value">${additionalUnits}대 <span style="font-size:0.7em;color:#888">(${weightedST.toFixed(1)}h)</span></div>
+                        </div>
+                    </div>
+                    <div style="font-size:0.7em; color:#888; margin-top:6px;">
+                        * ${weightedST.toFixed(1)}h = AS4500/AS8500 출하비율 가중평균 ST
+                    </div>`;
+            } else if (variance < 0) {
+                html = `
+                    <p>${periodText} 부족 시간 <strong>${(-variance).toFixed(0)}h</strong> 발생:</p>
+                    <div class="inventory-grid">
+                        <div class="inventory-item">
+                            <div class="label">재고 소진/잔업 필요</div>
+                            <div class="value decrease">₩${formatCurrency(-inventoryCost)}</div>
+                        </div>
+                        <div class="inventory-item">
+                            <div class="label">미생산 예상</div>
+                            <div class="value">${Math.ceil(-variance / weightedST)}대</div>
+                        </div>
+                    </div>`;
+            } else {
+                html = `<p>✅ <strong>완벽한 균형!</strong></p>`;
+            }
+            
+            container.innerHTML = html;
+        }
+
+        function initChart() {
+            const ctx = document.getElementById('capacityChart').getContext('2d');
+            chart = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: monthNames,
+                    datasets: [
+                        { 
+                            label: 'Available', 
+                            data: [], 
+                            backgroundColor: 'rgba(78,205,196,0.7)', 
+                            borderColor: '#4ECDC4', 
+                            borderWidth: 1,
+                            order: 2
+                        },
+                        { 
+                            label: 'Required', 
+                            data: [], 
+                            backgroundColor: 'rgba(231,76,60,0.7)', 
+                            borderColor: '#e74c3c', 
+                            borderWidth: 1,
+                            order: 3
+                        },
+                        {
+                            label: '출하수량',
+                            data: [],
+                            type: 'line',
+                            borderColor: '#f39c12',
+                            backgroundColor: 'rgba(243,156,18,0.2)',
+                            borderWidth: 2,
+                            pointBackgroundColor: '#f39c12',
+                            pointRadius: 4,
+                            yAxisID: 'y1',
+                            order: 1
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { 
+                        legend: { labels: { color: '#fff' } },
+                        datalabels: {
+                            display: false
+                        }
+                    },
+                    scales: {
+                        x: { ticks: { color: '#888' }, grid: { color: 'rgba(255,255,255,0.1)' } },
+                        y: { 
+                            min: 0,
+                            max: 3000,
+                            ticks: { color: '#888' }, 
+                            grid: { color: 'rgba(255,255,255,0.1)' },
+                            title: {
+                                display: true,
+                                text: '시간 (h)',
+                                color: '#888'
+                            }
+                        },
+                        y1: {
+                            type: 'linear',
+                            position: 'right',
+                            min: 0,
+                            max: 100,
+                            ticks: { color: '#f39c12' },
+                            grid: { display: false },
+                            title: {
+                                display: true,
+                                text: '출하수량 (대)',
+                                color: '#f39c12'
+                            }
+                        }
+                    }
+                },
+                plugins: [{
+                    id: 'barLabels',
+                    afterDatasetsDraw: function(chart) {
+                        const ctx = chart.ctx;
+                        chart.data.datasets.forEach((dataset, i) => {
+                            const meta = chart.getDatasetMeta(i);
+                            meta.data.forEach((element, index) => {
+                                const value = dataset.data[index];
+                                ctx.save();
+                                
+                                if (dataset.type === 'line') {
+                                    // 꺾은선 그래프 라벨 (출하수량)
+                                    ctx.fillStyle = '#f39c12';
+                                    ctx.font = 'bold 11px sans-serif';
+                                    ctx.textAlign = 'center';
+                                    ctx.fillText(Math.round(value) + '대', element.x, element.y - 10);
+                                } else {
+                                    // 막대 그래프 라벨
+                                    ctx.fillStyle = '#fff';
+                                    ctx.font = '10px sans-serif';
+                                    ctx.textAlign = 'center';
+                                    ctx.fillText(Math.round(value), element.x, element.y - 5);
+                                }
+                                ctx.restore();
+                            });
+                        });
+                    }
+                }]
+            });
+        }
+
+        function updateChart() {
+            const availableData = [], requiredData = [], shipmentData = [];
+            for (let m = 0; m < 12; m++) {
+                const data = calcMonthData(m);
+                availableData.push(data.available);
+                requiredData.push(data.required);
+                shipmentData.push(data.units);
+            }
+            chart.data.datasets[0].data = availableData;
+            chart.data.datasets[1].data = requiredData;
+            chart.data.datasets[2].data = shipmentData;
+            chart.update();
+        }
+        
+        function initInventoryTrendChart() {
+            const ctx = document.getElementById('inventoryTrendChart').getContext('2d');
+            inventoryTrendChart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: monthNames,
+                    datasets: [
+                        {
+                            label: 'Inventory Cost_E',
+                            data: [],
+                            borderColor: '#e74c3c',
+                            backgroundColor: 'rgba(231,76,60,0.2)',
+                            fill: true,
+                            tension: 0.3,
+                            borderWidth: 3,
+                            pointRadius: 5,
+                            pointBackgroundColor: '#e74c3c'
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    interaction: {
+                        intersect: false,
+                        mode: 'index'
+                    },
+                    plugins: {
+                        legend: {
+                            labels: { color: '#fff', font: { size: 11 } }
+                        },
+                        tooltip: {
+                            callbacks: {
+                                label: function(context) {
+                                    return 'Inventory Cost_E: ₩' + formatCurrency(context.raw);
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        x: {
+                            ticks: { color: '#888' },
+                            grid: { color: 'rgba(255,255,255,0.1)' }
+                        },
+                        y: {
+                            ticks: {
+                                color: '#888',
+                                callback: function(value) {
+                                    return '₩' + (value / 100000000).toFixed(1) + '억';
+                                }
+                            },
+                            grid: { color: 'rgba(255,255,255,0.1)' }
+                        }
+                    }
+                }
+            });
+        }
+        
+        function updateInventoryTrendChart() {
+            if (!inventoryTrendChart) return;
+            
+            const inventoryData = [];
+            let cumulativeVariance = 0;
+            let peakValue = 0;
+            
+            for (let m = 0; m < 12; m++) {
+                const data = calcMonthData(m);
+                
+                if (m === 0) {
+                    // 1월은 실제 재고금액 사용
+                    inventoryData.push(JANUARY_END_INVENTORY);
+                    if (JANUARY_END_INVENTORY > peakValue) {
+                        peakValue = JANUARY_END_INVENTORY;
+                    }
+                } else {
+                    // 2월부터는 1월 말 기준 + 누적 잉여시간으로 계산
+                    cumulativeVariance += data.variance;
+                    const invValue = JANUARY_END_INVENTORY + (cumulativeVariance * INVENTORY_COST_PER_HOUR);
+                    inventoryData.push(Math.max(0, invValue));
+                    
+                    if (invValue > peakValue) {
+                        peakValue = invValue;
+                    }
+                }
+            }
+            
+            inventoryTrendChart.data.datasets[0].data = inventoryData;
+            inventoryTrendChart.update();
+            
+            // 요약 값 업데이트
+            const yearEndValue = inventoryData[11];
+            
+            document.getElementById('totalInvValue').textContent = '₩' + formatCurrency(yearEndValue);
+            document.getElementById('peakInvValue').textContent = '₩' + formatCurrency(peakValue);
+        }
+
+        function updateYearlySummary() {
+            let totalUnits = 0, totalRequired = 0, totalAvailable = 0;
+            for (let m = 0; m < 12; m++) {
+                const data = calcMonthData(m);
+                totalUnits += data.units;
+                totalRequired += data.required;
+                totalAvailable += data.available;
+            }
+            
+            const totalVariance = totalAvailable - totalRequired;
+            const yearlyInventoryCost = totalVariance * INVENTORY_COST_PER_HOUR;
+            
+            document.getElementById('totalUnits').textContent = totalUnits + '대';
+            document.getElementById('totalRequired').textContent = totalRequired.toFixed(0).replace(/\B(?=(\d{3})+(?!\d))/g, ",") + 'h';
+            document.getElementById('avgUtilization').textContent = (totalRequired / totalAvailable * 100).toFixed(0) + '%';
+            
+            const costEl = document.getElementById('yearlyInventoryCost');
+            costEl.textContent = (yearlyInventoryCost >= 0 ? '+' : '') + '₩' + formatCurrency(yearlyInventoryCost);
+            costEl.style.color = yearlyInventoryCost >= 0 ? '#e74c3c' : '#27ae60';
+        }
+
+        function resetToDefault() {
+            allMonthsData = monthData.defaultQty.map((qty, i) => ({
+                hc: monthData.defaultHC[i],
+                indirect: monthData.defaultIndirect[i],
+                qty: [...qty]
+            }));
+            
+            calculateBaseRatios();
+            
+            if (!isYearView) {
+                currentHC = allMonthsData[currentMonth].hc;
+                currentIndirect = allMonthsData[currentMonth].indirect;
+                currentQty = [...allMonthsData[currentMonth].qty];
+                
+                document.getElementById('hcSlider').value = currentHC;
+                document.getElementById('hcValue').textContent = currentHC.toFixed(1);
+                document.getElementById('indirectSlider').value = currentIndirect;
+                document.getElementById('indirectValue').textContent = currentIndirect;
+                
+                products.forEach((p, i) => {
+                    document.getElementById(`qty_${i}`).value = currentQty[i];
+                });
+            }
+            
+            updateAnnualQtyDisplay();
+            updateHCMonthlyGrid();
+            calculate();
+        }
+
+        // 최적 HC 계산 - 구간별 운영 제안
+        // HC는 4.5명(QC Support) 또는 5명(정상)으로만 운영
+        function calcOptimalHC() {
+            const results = [];
+            const BASE_HC = 5;
+            const QC_SUPPORT_HC = 4.5;
+            
+            for (let m = 0; m < 12; m++) {
+                const workDays = monthData.workingDays[m];
+                const leave = monthData.personalLeave[m];
+                const hoursPerPerson = (workDays - leave) * 7;
+                const qty = allMonthsData[m].qty;
+                const indirect = allMonthsData[m].indirect;
+                const prodHours = qty.reduce((sum, q, i) => sum + q * products[i].st, 0);
+                const required = prodHours + SPARE_PART_HOURS + indirect;
+                
+                const currentHCVal = allMonthsData[m].hc;
+                const currentAvailable = (workDays - leave) * currentHCVal * 7;
+                
+                // 4.5명일 때 Available
+                const available45 = (workDays - leave) * QC_SUPPORT_HC * 7;
+                // 5명일 때 Available
+                const available50 = (workDays - leave) * BASE_HC * 7;
+                
+                // 4.5명으로 운영 가능 여부 (Utilization 100% 이하)
+                const util45 = (required / available45) * 100;
+                const util50 = (required / available50) * 100;
+                
+                results.push({
+                    month: monthNames[m],
+                    monthIndex: m,
+                    currentHC: currentHCVal,
+                    required: required,
+                    available45: available45,
+                    available50: available50,
+                    util45: util45,
+                    util50: util50,
+                    canUseQC: util45 <= 100, // 4.5명으로 가능한지
+                    variance45: available45 - required,
+                    variance50: available50 - required
+                });
+            }
+            
+            return results;
+        }
+        
+        // 구간별 최적 운영 계획 생성
+        function generateOperationPlan(results) {
+            const currentJanHC = allMonthsData[0].hc; // 1월 현재 HC (고정)
+            
+            // 시나리오 1: 연간 4.5명 운영 (1월 제외)
+            let scenario1 = {
+                name: '연간 4.5명 (QC Support 상시)',
+                hcPlan: [currentJanHC, ...Array(11).fill(4.5)], // 1월은 현재값
+                totalAvailable: 0,
+                totalRequired: 0,
+                overCapacityMonths: [],
+                totalOverHours: 0
+            };
+            
+            // 시나리오 2: 연간 5명 운영 (현행)
+            let scenario2 = {
+                name: '연간 5명 (현행 유지)',
+                hcPlan: Array(12).fill(5),
+                totalAvailable: 0,
+                totalRequired: 0,
+                overCapacityMonths: [],
+                totalOverHours: 0
+            };
+            
+            // 시나리오 3: 구간별 최적 운영 (누적 잉여시간 기반, 2월부터)
+            let scenario3 = {
+                name: '구간별 최적 운영',
+                hcPlan: [currentJanHC], // 1월은 현재값으로 시작
+                totalAvailable: 0,
+                totalRequired: 0,
+                overCapacityMonths: [],
+                periods: []
+            };
+            
+            // 시나리오 1 계산 (1월은 현재 HC로)
+            results.forEach((r, m) => {
+                if (m === 0) {
+                    // 1월은 현재 HC 기준
+                    const janAvailable = (monthData.workingDays[0] - monthData.personalLeave[0]) * currentJanHC * 7;
+                    scenario1.totalAvailable += janAvailable;
+                    scenario1.totalRequired += r.required;
+                } else {
+                    scenario1.totalRequired += r.required;
+                    scenario1.totalAvailable += r.available45;
+                    if (r.util45 > 100) {
+                        scenario1.overCapacityMonths.push(r.month);
+                        scenario1.totalOverHours += (r.required - r.available45);
+                    }
+                }
+                
+                scenario2.totalRequired += r.required;
+                scenario2.totalAvailable += r.available50;
+                if (r.util50 > 100) {
+                    scenario2.overCapacityMonths.push(r.month);
+                    scenario2.totalOverHours += (r.required - r.available50);
+                }
+            });
+            
+            // 시나리오 3: 누적 잉여시간 기반으로 판단 (2월부터)
+            // 1월 실적을 시작점으로
+            const janVariance = (monthData.workingDays[0] - monthData.personalLeave[0]) * currentJanHC * 7 - results[0].required;
+            let cumulativeVariance45 = janVariance;
+            let switchMonth = 12; // 5명으로 전환하는 월 (기본: 전환 없음)
+            let minCumulativeVariance = cumulativeVariance45;
+            
+            // 2월부터 4.5명으로 운영 시 누적 잉여시간 확인
+            for (let m = 1; m < 12; m++) {
+                const variance45 = results[m].available45 - results[m].required;
+                cumulativeVariance45 += variance45;
+                
+                if (cumulativeVariance45 < minCumulativeVariance) {
+                    minCumulativeVariance = cumulativeVariance45;
+                }
+            }
+            
+            // 연간 누적이 양수이고, 중간에 크게 음수로 떨어지지 않으면 → 연간 4.5명 가능
+            if (cumulativeVariance45 >= 0 && minCumulativeVariance >= -50) {
+                switchMonth = 12; // 전환 없음 = 2월~12월 4.5명
+            } else {
+                // 누적 잉여가 크게 음수로 떨어지는 시점 찾기
+                cumulativeVariance45 = janVariance;
+                for (let m = 1; m < 12; m++) {
+                    const variance45 = results[m].available45 - results[m].required;
+                    cumulativeVariance45 += variance45;
+                    
+                    // 누적 잉여가 -100h 이하로 떨어지면 그 시점부터 5명 필요
+                    if (cumulativeVariance45 < -100) {
+                        switchMonth = m;
+                        break;
+                    }
+                }
+            }
+            
+            // 구간별 HC 할당 (2월부터)
+            // 1월은 이미 추가됨
+            scenario3.totalAvailable += (monthData.workingDays[0] - monthData.personalLeave[0]) * currentJanHC * 7;
+            scenario3.totalRequired += results[0].required;
+            
+            for (let m = 1; m < 12; m++) {
+                if (m >= switchMonth) {
+                    scenario3.hcPlan.push(5);
+                    scenario3.totalAvailable += results[m].available50;
+                } else {
+                    scenario3.hcPlan.push(4.5);
+                    scenario3.totalAvailable += results[m].available45;
+                }
+                scenario3.totalRequired += results[m].required;
+            }
+            
+            // 구간 정보 생성 (2월부터 표시)
+            if (switchMonth < 12 && switchMonth > 1) {
+                scenario3.periods.push({
+                    start: 'Jan',
+                    end: 'Jan',
+                    hc: currentJanHC,
+                    desc: '실적 (고정)'
+                });
+                scenario3.periods.push({
+                    start: 'Feb',
+                    end: monthNames[switchMonth - 1],
+                    hc: 4.5,
+                    desc: 'QC Support 적용'
+                });
+                scenario3.periods.push({
+                    start: monthNames[switchMonth],
+                    end: 'Dec',
+                    hc: 5,
+                    desc: 'Capacity 대응'
+                });
+            } else if (switchMonth === 1) {
+                // 2월부터 바로 5명 필요
+                scenario3.periods.push({
+                    start: 'Jan',
+                    end: 'Jan',
+                    hc: currentJanHC,
+                    desc: '실적 (고정)'
+                });
+                scenario3.periods.push({
+                    start: 'Feb',
+                    end: 'Dec',
+                    hc: 5,
+                    desc: 'Capacity 대응'
+                });
+            } else {
+                // 연간 4.5명 가능
+                scenario3.periods.push({
+                    start: 'Jan',
+                    end: 'Jan',
+                    hc: currentJanHC,
+                    desc: '실적 (고정)'
+                });
+                scenario3.periods.push({
+                    start: 'Feb',
+                    end: 'Dec',
+                    hc: 4.5,
+                    desc: 'QC Support 적용'
+                });
+            }
+            
+            // 시나리오 3 월별 Capacity 초과 확인 (누적 기준)
+            let cumVar = janVariance;
+            for (let m = 1; m < 12; m++) {
+                const hc = scenario3.hcPlan[m];
+                const available = hc === 4.5 ? results[m].available45 : results[m].available50;
+                cumVar += (available - results[m].required);
+                
+                // 해당 월 자체가 초과 + 누적도 음수면 표시
+                if (results[m].required > available && cumVar < 0) {
+                    scenario3.overCapacityMonths.push(results[m].month);
+                }
+            }
+            
+            // Peak Inventory 계산 (시나리오 3 기준)
+            let peakInventory = JANUARY_END_INVENTORY;
+            let cumVarianceForInv = 0;
+            for (let m = 1; m < 12; m++) {
+                const hc = scenario3.hcPlan[m];
+                const available = hc === 4.5 ? results[m].available45 : results[m].available50;
+                cumVarianceForInv += (available - results[m].required);
+                const invValue = JANUARY_END_INVENTORY + (cumVarianceForInv * INVENTORY_COST_PER_HOUR);
+                if (invValue > peakInventory) {
+                    peakInventory = invValue;
+                }
+            }
+            scenario3.peakInventory = peakInventory;
+            
+            return { scenario1, scenario2, scenario3, switchMonth, results };
+        }
+        
+        // 단축근무 적용 시 Peak Inventory 계산
+        function calcPeakInventoryWithShortWork(results, shortWorkRatio) {
+            const currentJanHC = allMonthsData[0].hc;
+            let peakInventory = JANUARY_END_INVENTORY;
+            let cumVariance = 0;
+            
+            for (let m = 1; m < 12; m++) {
+                // 4.5명 + 단축근무 적용
+                const baseAvailable = results[m].available45;
+                const adjustedAvailable = baseAvailable * shortWorkRatio;
+                cumVariance += (adjustedAvailable - results[m].required);
+                const invValue = JANUARY_END_INVENTORY + (cumVariance * INVENTORY_COST_PER_HOUR);
+                if (invValue > peakInventory) {
+                    peakInventory = invValue;
+                }
+            }
+            
+            return {
+                peakInventory: peakInventory,
+                yearEndInventory: JANUARY_END_INVENTORY + (cumVariance * INVENTORY_COST_PER_HOUR),
+                totalVariance: cumVariance
+            };
+        }
+        
+        let pendingOptimalHC = null;
+        let pendingScenario = null;
+        
+        // 최적 HC 미리보기
+        function previewOptimizeHC() {
+            const results = calcOptimalHC();
+            const plan = generateOperationPlan(results);
+            pendingOptimalHC = results;
+            pendingScenario = plan;
+            
+            const { scenario1, scenario2, scenario3 } = plan;
+            
+            // 현재 상태 계산
+            let currentTotalAvailable = 0, currentTotalRequired = 0;
+            results.forEach(r => {
+                currentTotalAvailable += (monthData.workingDays[r.monthIndex] - monthData.personalLeave[r.monthIndex]) * allMonthsData[r.monthIndex].hc * 7;
+                currentTotalRequired += r.required;
+            });
+            const currentVariance = currentTotalAvailable - currentTotalRequired;
+            const currentUtil = (currentTotalRequired / currentTotalAvailable) * 100;
+            
+            let html = '';
+            
+            // 시나리오 비교 테이블
+            html += `<div style="margin-bottom:12px;">
+                <div style="font-size:0.8em; color:#888; margin-bottom:8px;">💡 HC는 4.5명(QC Support) 또는 5명으로만 운영</div>
+                <table class="compare-table">
+                    <thead>
+                        <tr>
+                            <th>시나리오</th>
+                            <th>연간 Util</th>
+                            <th>잉여시간</th>
+                            <th>재고영향</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr style="background:rgba(243,156,18,0.1);">
+                            <td style="text-align:left;">현행 (5명)</td>
+                            <td>${currentUtil.toFixed(0)}%</td>
+                            <td>${currentVariance.toFixed(0)}h</td>
+                            <td>-</td>
+                        </tr>
+                        <tr>
+                            <td style="text-align:left;">① 연간 4.5명</td>
+                            <td class="${scenario1.totalRequired/scenario1.totalAvailable*100 > 100 ? 'over' : ''}">${(scenario1.totalRequired/scenario1.totalAvailable*100).toFixed(0)}%</td>
+                            <td>${(scenario1.totalAvailable - scenario1.totalRequired).toFixed(0)}h</td>
+                            <td class="positive">-₩${formatCurrency((currentVariance - (scenario1.totalAvailable - scenario1.totalRequired)) * INVENTORY_COST_PER_HOUR)}</td>
+                        </tr>
+                        <tr style="background:rgba(78,205,196,0.1);">
+                            <td style="text-align:left;">② 구간별 최적 ✓</td>
+                            <td>${(scenario3.totalRequired/scenario3.totalAvailable*100).toFixed(0)}%</td>
+                            <td>${(scenario3.totalAvailable - scenario3.totalRequired).toFixed(0)}h</td>
+                            <td class="positive">-₩${formatCurrency((currentVariance - (scenario3.totalAvailable - scenario3.totalRequired)) * INVENTORY_COST_PER_HOUR)}</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>`;
+            
+            // 구간별 최적 운영 상세
+            html += `<div class="compare-summary" style="background:rgba(78,205,196,0.15); border:1px solid rgba(78,205,196,0.3);">
+                <div style="font-weight:bold; color:#4ECDC4; margin-bottom:8px;">📋 구간별 최적 운영 계획</div>`;
+            
+            scenario3.periods.forEach(p => {
+                const icon = p.hc === 4.5 ? '🔄' : '👥';
+                html += `<div class="item">
+                    <span class="label">${icon} ${p.start}~${p.end}</span>
+                    <span class="value" style="color:${p.hc === 4.5 ? '#2ecc71' : '#f39c12'};">${p.hc}명 (${p.desc})</span>
+                </div>`;
+            });
+            
+            html += `</div>`;
+            
+            // 월별 상세 (접이식) - 누적 잉여시간 포함
+            html += `<details style="margin-top:10px;">
+                <summary style="cursor:pointer; color:#888; font-size:0.8em;">월별 상세 보기 (누적 잉여시간 포함)</summary>
+                <table class="compare-table" style="margin-top:8px;">
+                    <thead>
+                        <tr>
+                            <th>월</th>
+                            <th>제안 HC</th>
+                            <th>Required</th>
+                            <th>Available</th>
+                            <th>Variance</th>
+                            <th>누적 잉여</th>
+                        </tr>
+                    </thead>
+                    <tbody>`;
+            
+            let cumulativeVar = 0;
+            results.forEach((r, m) => {
+                const suggestedHC = scenario3.hcPlan[m];
+                const available = suggestedHC === 4.5 ? r.available45 : r.available50;
+                const variance = available - r.required;
+                cumulativeVar += variance;
+                const cumClass = cumulativeVar >= 0 ? 'positive' : 'negative';
+                
+                html += `<tr>
+                    <td>${r.month}</td>
+                    <td style="color:${suggestedHC === 4.5 ? '#2ecc71' : '#f39c12'};">${suggestedHC}명</td>
+                    <td>${r.required.toFixed(0)}</td>
+                    <td>${available.toFixed(0)}</td>
+                    <td style="color:${variance >= 0 ? '#2ecc71' : '#e74c3c'};">${variance >= 0 ? '+' : ''}${variance.toFixed(0)}</td>
+                    <td class="${cumClass}" style="font-weight:bold;">${cumulativeVar >= 0 ? '+' : ''}${cumulativeVar.toFixed(0)}h</td>
+                </tr>`;
+            });
+            
+            html += `</tbody></table></details>`;
+            
+            // 선행 생산 안내 (누적 잉여가 양수면 선행 생산으로 커버 가능)
+            const annualVariance = scenario3.totalAvailable - scenario3.totalRequired;
+            if (annualVariance >= 0) {
+                // 월별 부족 월 찾기
+                let deficitMonths = [];
+                results.forEach((r, m) => {
+                    const suggestedHC = scenario3.hcPlan[m];
+                    const available = suggestedHC === 4.5 ? r.available45 : r.available50;
+                    if (r.required > available) {
+                        deficitMonths.push(r.month);
+                    }
+                });
+                
+                if (deficitMonths.length > 0) {
+                    html += `<div style="margin-top:10px; padding:8px; background:rgba(52,152,219,0.1); border-radius:6px; font-size:0.8em;">
+                        <span style="color:#3498db;">📦 월별 부족 예상: ${deficitMonths.join(', ')}</span><br>
+                        <span style="color:#2ecc71;">✓ 연간 누적 잉여 +${annualVariance.toFixed(0)}h → 선행 생산으로 충당 가능</span>
+                    </div>`;
+                }
+            } else {
+                // 연간으로도 부족한 경우
+                html += `<div style="margin-top:10px; padding:8px; background:rgba(231,76,60,0.1); border-radius:6px; font-size:0.8em;">
+                    <span style="color:#e74c3c;">⚠️ 연간 Capacity 부족: ${(-annualVariance).toFixed(0)}h</span><br>
+                    <span style="color:#888;">→ 잔업 또는 HC 증원 필요</span>
+                </div>`;
+            }
+            
+            // 절감 효과 요약
+            const savingsHours = currentVariance - (scenario3.totalAvailable - scenario3.totalRequired);
+            const savingsCost = savingsHours * INVENTORY_COST_PER_HOUR;
+            
+            html += `<div style="margin-top:10px; padding:10px; background:rgba(39,174,96,0.15); border:1px solid rgba(39,174,96,0.3); border-radius:6px;">
+                <div style="font-weight:bold; color:#27ae60; margin-bottom:5px;">💰 예상 절감 효과</div>
+                <div style="font-size:0.85em; color:#ccc;">
+                    잉여시간 감소: <strong>${savingsHours.toFixed(0)}h</strong> | 
+                    재고비용 절감: <strong style="color:#27ae60;">₩${formatCurrency(savingsCost)}</strong>
+                </div>
+            </div>`;
+            
+            // Peak Inventory 8억 초과 시 단축근무 옵션 표시
+            const PEAK_LIMIT = 800000000; // 8억
+            if (scenario3.peakInventory > PEAK_LIMIT) {
+                html += `<div style="margin-top:12px; padding:12px; background:rgba(155,89,182,0.15); border:1px solid rgba(155,89,182,0.3); border-radius:8px;">
+                    <div style="font-weight:bold; color:#9b59b6; margin-bottom:8px;">
+                        ⚠️ Peak Inventory 초과: ₩${formatCurrency(scenario3.peakInventory)} (한도: ₩8억)
+                    </div>
+                    <div style="font-size:0.85em; color:#ccc; margin-bottom:10px;">
+                        재고 축소를 위해 옵션을 선택하세요:
+                    </div>
+                    <div id="shortWorkOptions" style="display:grid; grid-template-columns:repeat(5, 1fr); gap:6px;">`;
+                
+                // 옵션: QC Support + 단축근무
+                const workOptions = [
+                    { ratio: 1.00, label: 'QC Support', subLabel: '4.5명', isQC: true },
+                    { ratio: 0.90, label: '-10%', subLabel: '단축근무', isQC: false },
+                    { ratio: 0.85, label: '-15%', subLabel: '단축근무', isQC: false },
+                    { ratio: 0.80, label: '-20%', subLabel: '단축근무', isQC: false },
+                    { ratio: 0.75, label: '-25%', subLabel: '단축근무', isQC: false }
+                ];
+                
+                workOptions.forEach(opt => {
+                    const result = calcPeakInventoryWithShortWork(results, opt.ratio);
+                    const isUnderLimit = result.peakInventory <= PEAK_LIMIT;
+                    const bgColor = isUnderLimit ? 'rgba(39,174,96,0.3)' : 'rgba(231,76,60,0.2)';
+                    const borderColor = isUnderLimit ? '#27ae60' : '#e74c3c';
+                    const labelColor = opt.isQC ? '#4ECDC4' : '#fff';
+                    
+                    html += `<div class="short-work-option" 
+                        onclick="selectShortWork(${opt.ratio}, ${opt.isQC})" 
+                        style="padding:8px 4px; background:${bgColor}; border:2px solid ${borderColor}; 
+                               border-radius:6px; cursor:pointer; text-align:center; transition:all 0.2s;"
+                        onmouseover="this.style.transform='scale(1.02)'" 
+                        onmouseout="this.style.transform='scale(1)'">
+                        <div style="font-weight:bold; color:${labelColor}; font-size:0.95em;">${opt.label}</div>
+                        <div style="font-size:0.65em; color:#aaa; margin-top:2px;">${opt.subLabel}</div>
+                        <div style="margin-top:5px; padding-top:5px; border-top:1px solid rgba(255,255,255,0.2);">
+                            <div style="font-size:0.6em; color:#888;">Peak</div>
+                            <div style="font-size:0.8em; color:${isUnderLimit ? '#2ecc71' : '#e74c3c'}; font-weight:bold;">
+                                ₩${(result.peakInventory / 100000000).toFixed(1)}억
+                            </div>
+                        </div>
+                        <div style="margin-top:3px;">
+                            <div style="font-size:0.6em; color:#888;">Year-End</div>
+                            <div style="font-size:0.8em; color:#f39c12;">
+                                ₩${(result.yearEndInventory / 100000000).toFixed(1)}억
+                            </div>
+                        </div>
+                        ${isUnderLimit ? '<div style="margin-top:3px; font-size:0.65em; color:#2ecc71;">✓ 한도 이내</div>' : ''}
+                    </div>`;
+                });
+                
+                html += `</div>
+                    <div id="shortWorkPreview" style="margin-top:10px; display:none;"></div>
+                </div>`;
+            }
+            
+            document.getElementById('optimizeCompareContent').innerHTML = html;
+            document.getElementById('optimizePreview').style.display = 'block';
+        }
+        
+        // 단축근무/QC Support 선택 시 상세 표시
+        let selectedShortWorkRatio = null;
+        let selectedIsQC = false;
+        
+        function selectShortWork(ratio, isQC = false) {
+            selectedShortWorkRatio = ratio;
+            selectedIsQC = isQC;
+            const results = pendingOptimalHC;
+            const result = calcPeakInventoryWithShortWork(results, ratio);
+            
+            let optionLabel, optionDesc;
+            if (isQC) {
+                optionLabel = 'QC Support (4.5명)';
+                optionDesc = 'QC Support';
+            } else {
+                const reductionPercent = Math.round((1 - ratio) * 100);
+                optionLabel = `단축근무 ${reductionPercent}%`;
+                optionDesc = `단축근무 ${reductionPercent}%`;
+            }
+            
+            // 선택된 옵션 하이라이트
+            document.querySelectorAll('.short-work-option').forEach(el => {
+                el.style.opacity = '0.5';
+                el.style.boxShadow = 'none';
+            });
+            event.currentTarget.style.opacity = '1';
+            event.currentTarget.style.boxShadow = '0 0 10px rgba(155,89,182,0.5)';
+            
+            const previewDiv = document.getElementById('shortWorkPreview');
+            previewDiv.style.display = 'block';
+            previewDiv.innerHTML = `
+                <div style="padding:10px; background:rgba(0,0,0,0.2); border-radius:6px;">
+                    <div style="font-weight:bold; color:${isQC ? '#4ECDC4' : '#9b59b6'}; margin-bottom:8px;">
+                        📋 ${optionLabel} 적용 시 예상
+                    </div>
+                    <div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:10px; text-align:center;">
+                        <div>
+                            <div style="font-size:0.7em; color:#888;">Peak Inventory</div>
+                            <div style="font-size:1.1em; color:${result.peakInventory <= 800000000 ? '#2ecc71' : '#e74c3c'}; font-weight:bold;">
+                                ₩${formatCurrency(result.peakInventory)}
+                            </div>
+                        </div>
+                        <div>
+                            <div style="font-size:0.7em; color:#888;">Year-End Inventory</div>
+                            <div style="font-size:1.1em; color:#f39c12; font-weight:bold;">
+                                ₩${formatCurrency(result.yearEndInventory)}
+                            </div>
+                        </div>
+                        <div>
+                            <div style="font-size:0.7em; color:#888;">연간 잉여시간</div>
+                            <div style="font-size:1.1em; color:#3498db; font-weight:bold;">
+                                ${result.totalVariance >= 0 ? '+' : ''}${result.totalVariance.toFixed(0)}h
+                            </div>
+                        </div>
+                    </div>
+                    <div style="margin-top:10px; text-align:center;">
+                        <button onclick="applyShortWork(${ratio}, ${isQC})" 
+                            style="padding:8px 20px; background:${isQC ? '#4ECDC4' : '#9b59b6'}; color:${isQC ? '#1a1a2e' : '#fff'}; border:none; 
+                                   border-radius:6px; cursor:pointer; font-weight:bold;">
+                            ✓ ${optionDesc} 적용하기
+                        </button>
+                    </div>
+                </div>
+            `;
+        }
+        
+        // 단축근무/QC Support 적용
+        function applyShortWork(ratio, isQC = false) {
+            if (!pendingScenario) return;
+            
+            let optionDesc, notifColor;
+            if (isQC) {
+                optionDesc = 'QC Support (4.5명)';
+                notifColor = '#4ECDC4';
+                // QC Support: 4.5명 적용
+                for (let m = 1; m < 12; m++) {
+                    allMonthsData[m].hc = 4.5;
+                }
+            } else {
+                const reductionPercent = Math.round((1 - ratio) * 100);
+                optionDesc = `단축근무 ${reductionPercent}%`;
+                notifColor = '#9b59b6';
+                // 단축근무: 4.5명 × ratio 적용
+                for (let m = 1; m < 12; m++) {
+                    allMonthsData[m].hc = 4.5 * ratio;
+                }
+            }
+            
+            pendingOptimalHC = null;
+            pendingScenario = null;
+            selectedShortWorkRatio = null;
+            selectedIsQC = false;
+            document.getElementById('optimizePreview').style.display = 'none';
+            
+            updateHCMonthlyGrid();
+            calculate();
+            
+            // 적용 완료 알림
+            const notification = document.createElement('div');
+            notification.innerHTML = `✅ ${optionDesc}가 적용되었습니다! (2월~12월)`;
+            notification.style.cssText = `
+                position: fixed; top: 20px; right: 20px;
+                background: ${notifColor}; color: ${isQC ? '#1a1a2e' : 'white'};
+                padding: 12px 20px; border-radius: 8px;
+                font-size: 14px; z-index: 1000;
+            `;
+            document.body.appendChild(notification);
+            setTimeout(() => {
+                notification.style.opacity = '0';
+                notification.style.transition = 'opacity 0.3s ease';
+                setTimeout(() => notification.remove(), 300);
+            }, 2000);
+        }
+        
+        // 최적 HC 적용
+        function applyOptimizeHC() {
+            if (!pendingScenario) {
+                console.log('No pending scenario');
+                return;
+            }
+            
+            const { scenario3 } = pendingScenario;
+            
+            // 구간별 최적 HC 적용 (2월부터, 1월은 이미 지났으므로 유지)
+            for (let m = 1; m < 12; m++) {  // m=1 (Feb)부터 시작
+                allMonthsData[m].hc = scenario3.hcPlan[m];
+            }
+            
+            // 현재 월 UI 업데이트
+            if (!isYearView) {
+                currentHC = allMonthsData[currentMonth].hc;
+                document.getElementById('hcSlider').value = currentHC;
+                document.getElementById('hcValue').textContent = currentHC.toFixed(1);
+            }
+            
+            pendingOptimalHC = null;
+            pendingScenario = null;
+            document.getElementById('optimizePreview').style.display = 'none';
+            
+            updateHCMonthlyGrid();
+            calculate();
+            
+            // 적용 완료 알림
+            const notification = document.createElement('div');
+            notification.innerHTML = '✅ 최적 HC가 적용되었습니다! (2월~12월)';
+            notification.style.cssText = `
+                position: fixed; top: 20px; right: 20px;
+                background: #27ae60; color: white;
+                padding: 12px 20px; border-radius: 8px;
+                font-size: 14px; z-index: 1000;
+            `;
+            document.body.appendChild(notification);
+            setTimeout(() => {
+                notification.style.opacity = '0';
+                notification.style.transition = 'opacity 0.3s ease';
+                setTimeout(() => notification.remove(), 300);
+            }, 2000);
+        }
+        
+        // 최적 HC 취소
+        function cancelOptimize() {
+            pendingOptimalHC = null;
+            pendingScenario = null;
+            document.getElementById('optimizePreview').style.display = 'none';
+        }
+
+        function optimizeHC() {
+            previewOptimizeHC();
+        }
+        
+        // Export PDF 리포트 생성
+        async function exportReport() {
+            const { jsPDF } = window.jspdf;
+            const pdf = new jsPDF('p', 'mm', 'a4');
+            const pageWidth = pdf.internal.pageSize.getWidth();
+            const pageHeight = pdf.internal.pageSize.getHeight();
+            const margin = 15;
+            let yPos = margin;
+            
+            // 분석 데이터 준비
+            const results = calcOptimalHC();
+            const plan = generateOperationPlan(results);
+            const { scenario1, scenario2, scenario3 } = plan;
+            
+            let currentTotalAvailable = 0, currentTotalRequired = 0;
+            results.forEach(r => {
+                currentTotalAvailable += (monthData.workingDays[r.monthIndex] - monthData.personalLeave[r.monthIndex]) * allMonthsData[r.monthIndex].hc * 7;
+                currentTotalRequired += r.required;
+            });
+            const currentVariance = currentTotalAvailable - currentTotalRequired;
+            const currentUtil = (currentTotalRequired / currentTotalAvailable) * 100;
+            
+            // 금액 포맷 (영문용)
+            function formatCostEng(value) {
+                const absVal = Math.abs(value);
+                if (absVal >= 100000000) {
+                    return (value / 100000000).toFixed(1) + ' billion KRW';
+                } else if (absVal >= 10000000) {
+                    return (value / 100000000).toFixed(2) + ' billion KRW';
+                } else {
+                    return (value / 1000000).toFixed(1) + ' million KRW';
+                }
+            }
+            
+            // 로딩 표시
+            const loadingDiv = document.createElement('div');
+            loadingDiv.innerHTML = 'Generating PDF...';
+            loadingDiv.style.cssText = `
+                position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%);
+                background: rgba(0,0,0,0.9); color: #4ECDC4; padding: 20px 40px;
+                border-radius: 10px; font-size: 16px; z-index: 9999;
+            `;
+            document.body.appendChild(loadingDiv);
+            
+            try {
+                // === 페이지 1: 표지 및 요약 ===
+                pdf.setFillColor(26, 26, 46);
+                pdf.rect(0, 0, pageWidth, pageHeight, 'F');
+                
+                pdf.setTextColor(78, 205, 196);
+                pdf.setFontSize(24);
+                pdf.text('PBK Maxwell', pageWidth/2, 40, { align: 'center' });
+                pdf.text('HC Capacity Simulation Report', pageWidth/2, 52, { align: 'center' });
+                
+                pdf.setTextColor(255, 255, 255);
+                pdf.setFontSize(12);
+                pdf.text(`Generated: ${new Date().toLocaleDateString('en-US')}`, pageWidth/2, 70, { align: 'center' });
+                pdf.text(`Annual Shipment: ${getTotalAnnualQty()} units`, pageWidth/2, 80, { align: 'center' });
+                
+                // 요약 박스
+                yPos = 100;
+                pdf.setFillColor(40, 40, 60);
+                pdf.roundedRect(margin, yPos, pageWidth - margin*2, 70, 3, 3, 'F');
+                
+                yPos += 10;
+                pdf.setTextColor(78, 205, 196);
+                pdf.setFontSize(14);
+                pdf.text('Executive Summary', margin + 5, yPos);
+                
+                yPos += 12;
+                pdf.setTextColor(255, 255, 255);
+                pdf.setFontSize(10);
+                
+                const savingsHours = currentVariance - (scenario3.totalAvailable - scenario3.totalRequired);
+                const savingsCost = savingsHours * INVENTORY_COST_PER_HOUR;
+                
+                pdf.text(`- Current Utilization: ${currentUtil.toFixed(0)}% | Annual Surplus: ${currentVariance.toFixed(0)}h`, margin + 5, yPos);
+                yPos += 8;
+                pdf.text(`- Optimal Operation Utilization: ${(scenario3.totalRequired/scenario3.totalAvailable*100).toFixed(0)}%`, margin + 5, yPos);
+                yPos += 8;
+                pdf.text(`- Expected Surplus Reduction: ${savingsHours.toFixed(0)}h`, margin + 5, yPos);
+                yPos += 8;
+                pdf.setTextColor(39, 174, 96);
+                pdf.text(`- Expected Inventory Cost Savings: ${formatCostEng(savingsCost)}`, margin + 5, yPos);
+                
+                if (scenario3.overCapacityMonths.length > 0) {
+                    yPos += 8;
+                    pdf.setTextColor(231, 76, 60);
+                    pdf.text(`- Over Capacity Expected: ${scenario3.overCapacityMonths.join(', ')}`, margin + 5, yPos);
+                }
+                
+                // 구간별 운영 계획
+                yPos = 185;
+                pdf.setTextColor(78, 205, 196);
+                pdf.setFontSize(14);
+                pdf.text('Recommended Operation Plan', margin, yPos);
+                
+                yPos += 10;
+                pdf.setFillColor(40, 40, 60);
+                pdf.roundedRect(margin, yPos, pageWidth - margin*2, 8 + scenario3.periods.length * 10, 3, 3, 'F');
+                
+                yPos += 8;
+                pdf.setTextColor(255, 255, 255);
+                pdf.setFontSize(10);
+                scenario3.periods.forEach(p => {
+                    const color = p.hc === 4.5 ? [46, 204, 113] : [243, 156, 18];
+                    pdf.setTextColor(...color);
+                    const desc = p.hc === 4.5 ? 'QC Support Applied' : 'Full Capacity';
+                    pdf.text(`${p.start} ~ ${p.end}: ${p.hc} persons (${desc})`, margin + 5, yPos);
+                    yPos += 10;
+                });
+                
+                // === 페이지 2: 차트 ===
+                pdf.addPage();
+                pdf.setFillColor(26, 26, 46);
+                pdf.rect(0, 0, pageWidth, pageHeight, 'F');
+                
+                yPos = margin;
+                pdf.setTextColor(78, 205, 196);
+                pdf.setFontSize(14);
+                pdf.text('Capacity Analysis Chart', margin, yPos);
+                
+                // 차트 캡처
+                const chartCanvas = document.getElementById('capacityChart');
+                const chartImage = chartCanvas.toDataURL('image/png', 1.0);
+                
+                yPos += 5;
+                const chartWidth = pageWidth - margin * 2;
+                const chartHeight = 80;
+                pdf.addImage(chartImage, 'PNG', margin, yPos, chartWidth, chartHeight);
+                
+                // === 시나리오 비교 테이블 ===
+                yPos += chartHeight + 15;
+                pdf.setTextColor(78, 205, 196);
+                pdf.setFontSize(14);
+                pdf.text('Scenario Comparison', margin, yPos);
+                
+                yPos += 8;
+                // 테이블 헤더
+                pdf.setFillColor(60, 60, 80);
+                pdf.rect(margin, yPos, pageWidth - margin*2, 8, 'F');
+                pdf.setTextColor(255, 255, 255);
+                pdf.setFontSize(9);
+                pdf.text('Scenario', margin + 3, yPos + 6);
+                pdf.text('Utilization', margin + 50, yPos + 6);
+                pdf.text('Variance', margin + 80, yPos + 6);
+                pdf.text('Inventory Impact', margin + 115, yPos + 6);
+                
+                yPos += 8;
+                const s1Savings = (currentVariance - (scenario1.totalAvailable - scenario1.totalRequired)) * INVENTORY_COST_PER_HOUR;
+                const s3Savings = (currentVariance - (scenario3.totalAvailable - scenario3.totalRequired)) * INVENTORY_COST_PER_HOUR;
+                
+                const scenarios = [
+                    ['Current (5 persons)', `${currentUtil.toFixed(0)}%`, `${currentVariance.toFixed(0)}h`, '-'],
+                    ['Annual 4.5 persons', `${(scenario1.totalRequired/scenario1.totalAvailable*100).toFixed(0)}%`, 
+                     `${(scenario1.totalAvailable - scenario1.totalRequired).toFixed(0)}h`, 
+                     `-${formatCostEng(s1Savings)}`],
+                    ['Optimal Plan', `${(scenario3.totalRequired/scenario3.totalAvailable*100).toFixed(0)}%`,
+                     `${(scenario3.totalAvailable - scenario3.totalRequired).toFixed(0)}h`,
+                     `-${formatCostEng(s3Savings)}`]
+                ];
+                
+                scenarios.forEach((row, i) => {
+                    pdf.setFillColor(i % 2 === 0 ? 35 : 45, i % 2 === 0 ? 35 : 45, i % 2 === 0 ? 55 : 65);
+                    pdf.rect(margin, yPos, pageWidth - margin*2, 8, 'F');
+                    pdf.setTextColor(255, 255, 255);
+                    pdf.text(row[0], margin + 3, yPos + 6);
+                    pdf.text(row[1], margin + 50, yPos + 6);
+                    pdf.text(row[2], margin + 80, yPos + 6);
+                    if (i > 0) pdf.setTextColor(39, 174, 96);
+                    pdf.text(row[3], margin + 115, yPos + 6);
+                    yPos += 8;
+                });
+                
+                // === 페이지 3: 월별 상세 ===
+                pdf.addPage();
+                pdf.setFillColor(26, 26, 46);
+                pdf.rect(0, 0, pageWidth, pageHeight, 'F');
+                
+                yPos = margin;
+                pdf.setTextColor(78, 205, 196);
+                pdf.setFontSize(14);
+                pdf.text('Monthly Detail', margin, yPos);
+                
+                yPos += 8;
+                // 테이블 헤더
+                pdf.setFillColor(60, 60, 80);
+                pdf.rect(margin, yPos, pageWidth - margin*2, 8, 'F');
+                pdf.setTextColor(255, 255, 255);
+                pdf.setFontSize(8);
+                pdf.text('Month', margin + 2, yPos + 6);
+                pdf.text('WD', margin + 20, yPos + 6);
+                pdf.text('Leave', margin + 32, yPos + 6);
+                pdf.text('HC', margin + 48, yPos + 6);
+                pdf.text('Suggest', margin + 62, yPos + 6);
+                pdf.text('Required', margin + 82, yPos + 6);
+                pdf.text('Available', margin + 102, yPos + 6);
+                pdf.text('Variance', margin + 125, yPos + 6);
+                pdf.text('Util%', margin + 148, yPos + 6);
+                pdf.text('Units', margin + 165, yPos + 6);
+                
+                yPos += 8;
+                results.forEach((r, m) => {
+                    const suggestedHC = scenario3.hcPlan[m];
+                    const available = suggestedHC === 4.5 ? r.available45 : r.available50;
+                    const variance = available - r.required;
+                    const util = (r.required / available) * 100;
+                    const units = allMonthsData[m].qty.reduce((a, b) => a + b, 0);
+                    
+                    pdf.setFillColor(m % 2 === 0 ? 35 : 45, m % 2 === 0 ? 35 : 45, m % 2 === 0 ? 55 : 65);
+                    pdf.rect(margin, yPos, pageWidth - margin*2, 7, 'F');
+                    
+                    pdf.setTextColor(255, 255, 255);
+                    pdf.text(r.month, margin + 2, yPos + 5);
+                    pdf.text(String(monthData.workingDays[m]), margin + 20, yPos + 5);
+                    pdf.text(String(monthData.personalLeave[m]), margin + 32, yPos + 5);
+                    pdf.text(String(allMonthsData[m].hc), margin + 48, yPos + 5);
+                    
+                    pdf.setTextColor(suggestedHC === 4.5 ? 46 : 243, suggestedHC === 4.5 ? 204 : 156, suggestedHC === 4.5 ? 113 : 18);
+                    pdf.text(String(suggestedHC), margin + 62, yPos + 5);
+                    
+                    pdf.setTextColor(255, 255, 255);
+                    pdf.text(r.required.toFixed(0), margin + 82, yPos + 5);
+                    pdf.text(available.toFixed(0), margin + 102, yPos + 5);
+                    
+                    pdf.setTextColor(variance >= 0 ? 46 : 231, variance >= 0 ? 204 : 76, variance >= 0 ? 113 : 60);
+                    pdf.text(variance.toFixed(0), margin + 125, yPos + 5);
+                    
+                    pdf.setTextColor(util > 100 ? 231 : (util > 90 ? 243 : 255), util > 100 ? 76 : (util > 90 ? 156 : 255), util > 100 ? 60 : (util > 90 ? 18 : 255));
+                    pdf.text(util.toFixed(0) + '%', margin + 148, yPos + 5);
+                    
+                    pdf.setTextColor(255, 255, 255);
+                    pdf.text(String(units), margin + 165, yPos + 5);
+                    
+                    yPos += 7;
+                });
+                
+                // 제품별 출하량
+                yPos += 10;
+                pdf.setTextColor(78, 205, 196);
+                pdf.setFontSize(14);
+                pdf.text('Product Summary', margin, yPos);
+                
+                yPos += 8;
+                pdf.setFillColor(60, 60, 80);
+                pdf.rect(margin, yPos, pageWidth - margin*2, 8, 'F');
+                pdf.setTextColor(255, 255, 255);
+                pdf.setFontSize(9);
+                pdf.text('Product', margin + 3, yPos + 6);
+                pdf.text('ST (h)', margin + 40, yPos + 6);
+                pdf.text('Annual Qty', margin + 70, yPos + 6);
+                pdf.text('Annual Hours', margin + 110, yPos + 6);
+                
+                yPos += 8;
+                products.forEach((p, i) => {
+                    let totalQty = 0;
+                    for (let m = 0; m < 12; m++) {
+                        totalQty += allMonthsData[m].qty[i];
+                    }
+                    
+                    pdf.setFillColor(i % 2 === 0 ? 35 : 45, i % 2 === 0 ? 35 : 45, i % 2 === 0 ? 55 : 65);
+                    pdf.rect(margin, yPos, pageWidth - margin*2, 7, 'F');
+                    
+                    // 제품 색상
+                    const colors = [[78,205,196], [69,183,209], [150,206,180], [255,234,167], [221,160,221], [248,181,0]];
+                    pdf.setTextColor(...colors[i]);
+                    pdf.text(p.name, margin + 3, yPos + 5);
+                    
+                    pdf.setTextColor(255, 255, 255);
+                    pdf.text(String(p.st), margin + 40, yPos + 5);
+                    pdf.text(String(totalQty), margin + 70, yPos + 5);
+                    pdf.text((totalQty * p.st).toFixed(0), margin + 110, yPos + 5);
+                    
+                    yPos += 7;
+                });
+                
+                // 푸터
+                const totalPages = pdf.internal.getNumberOfPages();
+                for (let i = 1; i <= totalPages; i++) {
+                    pdf.setPage(i);
+                    pdf.setTextColor(100, 100, 100);
+                    pdf.setFontSize(8);
+                    pdf.text(`Page ${i} of ${totalPages}`, pageWidth - margin, pageHeight - 10, { align: 'right' });
+                    pdf.text('PBK Maxwell HC Capacity Simulator', margin, pageHeight - 10);
+                }
+                
+                // 다운로드
+                pdf.save(`HC_Simulation_Report_${new Date().toISOString().slice(0,10)}.pdf`);
+                
+                showExportNotification('PDF');
+            } catch (error) {
+                console.error('PDF generation error:', error);
+                alert('Error generating PDF. Please try again.');
+            } finally {
+                loadingDiv.remove();
+            }
+        }
+        
+        function showExportNotification(type = 'CSV') {
+            const notification = document.createElement('div');
+            notification.innerHTML = `✅ ${type} 리포트가 다운로드되었습니다!`;
+            notification.style.cssText = `
+                position: fixed;
+                top: 20px;
+                right: 20px;
+                background: #27ae60;
+                color: white;
+                padding: 12px 20px;
+                border-radius: 8px;
+                font-size: 14px;
+                z-index: 1000;
+                animation: fadeIn 0.3s ease;
+            `;
+            document.body.appendChild(notification);
+            setTimeout(() => {
+                notification.style.opacity = '0';
+                notification.style.transition = 'opacity 0.3s ease';
+                setTimeout(() => notification.remove(), 300);
+            }, 2000);
+        }
+
+        init();
+    </script>
+</body>
+</html>
